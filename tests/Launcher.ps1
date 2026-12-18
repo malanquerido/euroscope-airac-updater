@@ -18,7 +18,7 @@ function Invoke-Launcher([string[]]$Expected, [string[]]$Forbidden) {
     $output = [IO.File]::ReadAllText($outFile)
     if ((Get-Item -LiteralPath $errFile).Length) { throw ([IO.File]::ReadAllText($errFile)) }
     foreach ($text in $Expected) {
-        if (!$output.Contains($text)) { throw "Missing launcher message: $text" }
+        if (!$output.Contains($text)) { throw "Missing launcher message: $text. Captured test output: $output" }
     }
     foreach ($text in $Forbidden) {
         if ($output.Contains($text)) { throw "Unexpected launcher message: $text" }
