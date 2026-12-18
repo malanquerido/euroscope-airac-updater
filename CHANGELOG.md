@@ -7,7 +7,7 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions use 
 ### Added
 
 - Press Enter during setup or configuration errors to open config.txt in Notepad and exit, or Esc to edit manually.
-- A controller rating is required. Enter S1, S2, S3, C1 or C3, or the corresponding EuroScope profile number.
+- A controller rating is required. Replace the placeholder `0` even in existing configurations. Enter S1, S2, S3, C1 or C3, or the corresponding EuroScope profile number.
 - First-run setup creates config.txt and stops with editing instructions. Later runs report missing and invalid settings together and insert missing options in template order.
 - Development guidelines, a roadmap, issue forms and a pull request template.
 - Matching setup, configuration error and FIR selection screens with screenshots in both READMEs.

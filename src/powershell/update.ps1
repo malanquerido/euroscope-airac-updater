@@ -12,7 +12,7 @@ customfilesdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Custom	# Source fo
 frsscturl=	# Optional URL for FRS_SCT.zip
 vatsimcid=0000000	# Required numeric VATSIM ID
 vatsimpasswd=	# Optional password, stored in plain text
-vatsimrating=XX	# Required rating or number (S1=1, S2=2, S3=3, C1=4, C3=6)
+vatsimrating=0	# Required rating or number (S1=1, S2=2, S3=3, C1=4, C3=6)
 defaultserver=AUTOMATIC	# VATSIM server name or AUTOMATIC
 obscallsign=XX_OBS	# Required observer callsign ending in _OBS
 realname=YourName	# Required real name
@@ -522,7 +522,7 @@ if ($config.obscallsign -eq 'XX_OBS' -or $config.obscallsign -notmatch '^[A-Z0-9
 $ratings = @{ S1='1'; S2='2'; S3='3'; C1='4'; C3='6' }
 if ($ratings.ContainsKey($config.vatsimrating)) {
     $config.vatsimrating = $ratings[$config.vatsimrating]
-} elseif ($config.vatsimrating -notmatch '^([0-46-9]|10|11)$') {
+} elseif ($config.vatsimrating -notmatch '^([1-46-9]|10|11)$') {
     $issues.Add('vatsimrating - enter S1 (1), S2 (2), S3 (3), C1 (4) or C3 (6).')
 }
 if ($config.defaultserver -notmatch '^\S+$') { $issues.Add('defaultserver - enter AUTOMATIC or a server name.') }
