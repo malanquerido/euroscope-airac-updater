@@ -51,7 +51,13 @@ Ersetze alle vier Platzhalter. Für das Rating sind beispielsweise `vatsimrating
 
 ### Pfade und Server
 
-Behalte passende Vorgaben bei. Der Updater trägt die vollständigen Windows-Pfade ein. Die ersten drei Ordner müssen existieren. Bei `startes=Y` muss der Installationsordner die Datei `EuroScope.exe` enthalten.
+Behalte die Vorgaben bei, wenn sie zu deiner Installation passen. Der Updater trägt die vollständigen Windows-Pfade ein.
+
+- Die Ordner `packagedir`, `esdocsdir` und `esappdir` müssen existieren.
+- Bei `startes=Y` muss der Ordner `esappdir` die Datei `EuroScope.exe` enthalten.
+- Der Updater legt den Ordner `backupdir` bei Bedarf an.
+- Der Ordner `customfilesdir` muss nur bei `usecustomfiles=Y` existieren.
+- Lass `defaultserver` auf `AUTOMATIC` oder gib einen Servernamen ohne Leerzeichen ein.
 
 | Feld | Vorgabe | Bedeutung |
 | --- | --- | --- |
@@ -61,8 +67,6 @@ Behalte passende Vorgaben bei. Der Updater trägt die vollständigen Windows-Pfa
 | `backupdir` | `%USERPROFILE%\AppData\Roaming\EuroScope\_Backups` | Vollständiger Sicherungspfad, abweichend von esdocsdir |
 | `customfilesdir` | `%USERPROFILE%\AppData\Roaming\EuroScope\_Custom` | Quellordner bei usecustomfiles=Y |
 | `defaultserver` | `AUTOMATIC` | VATSIM-Servername oder AUTOMATIC |
-
-Der Updater legt den Sicherungsordner bei Bedarf an. Der Ordner `customfilesdir` muss nur bei `usecustomfiles=Y` existieren. Lass `defaultserver` auf `AUTOMATIC` oder gib einen Servernamen ohne Leerzeichen ein.
 
 ### Optionale Felder
 

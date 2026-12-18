@@ -51,7 +51,13 @@ Replace all four placeholders. For example, `vatsimrating=C3` and `vatsimrating=
 
 ### Paths and server
 
-Keep the defaults if they match your setup. The updater fills in the full Windows paths. The first three folders must exist. With `startes=Y`, the application folder must contain `EuroScope.exe`.
+Keep the defaults if they match your setup. The updater fills in the full Windows paths.
+
+- The `packagedir`, `esdocsdir` and `esappdir` folders must exist.
+- With `startes=Y`, the `esappdir` folder must contain `EuroScope.exe`.
+- The updater creates the `backupdir` folder if needed.
+- The `customfilesdir` folder only needs to exist when `usecustomfiles=Y`.
+- Keep `defaultserver` set to `AUTOMATIC` or enter a server name without spaces.
 
 | Setting | Default | Description |
 | --- | --- | --- |
@@ -61,8 +67,6 @@ Keep the defaults if they match your setup. The updater fills in the full Window
 | `backupdir` | `%USERPROFILE%\AppData\Roaming\EuroScope\_Backups` | Full backup path, different from esdocsdir |
 | `customfilesdir` | `%USERPROFILE%\AppData\Roaming\EuroScope\_Custom` | Source folder when usecustomfiles=Y |
 | `defaultserver` | `AUTOMATIC` | VATSIM server name or AUTOMATIC |
-
-The updater creates the backup folder if needed. The `customfilesdir` folder only needs to exist when `usecustomfiles=Y`. Keep `defaultserver` set to `AUTOMATIC` or enter a server name without spaces.
 
 ### Optional fields
 
