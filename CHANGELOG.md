@@ -18,6 +18,7 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions use 
 
 ### Changed
 
+- Show the active config.txt path on all three startup screens. Align generated comments and explain required fields, rating codes and optional credentials.
 - Exclude local backups/ directories from version control.
 - Run CI on pull requests and main pushes. Run release tests and publishing separately on version tags.
 - Restrict automated publishing to owner-triggered release tags on commits from main.

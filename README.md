@@ -24,16 +24,24 @@ Install a fresh AeroNav package each AIRAC cycle without re-entering your VATSIM
 1. Close EuroScope and make a separate backup of your EuroScope data. The updater replaces previous backups for the same package. Keep EuroScope closed until the update finishes.
 2. [Download the updater ZIP](https://github.com/malanquerido/euroscope-airac-updater/releases/latest/download/euroscope-airac-updater.zip). Extract all three files together into a writable folder outside your EuroScope data folder.
 3. Double-click `run.bat`. The updater creates `config.txt` beside it. Press **Enter** to open it in Notepad or **Esc** to use your preferred editor. The updater closes either way. Leave `update.ps1` unchanged.
-4. Check the paths below and set `vatsimcid` (numeric VATSIM ID), `realname`, `obscallsign` (e.g. `AB_OBS`) and `vatsimrating`. Use a rating abbreviation or its EuroScope profile number (`S1=1`, `S2=2`, `S3=3`, `C1=4`, `C3=6`). For example, enter `vatsimrating=C3` or `vatsimrating=6`. Adjust other options as needed. Leave `vatsimpasswd` and `hoppiecode` blank to enter them manually in EuroScope and avoid storing them in plain text.
-5. Save the file and double-click `run.bat` again. If the updater lists configuration issues, correct them in `config.txt` and restart.
+4. Check the paths in the table and fill in the four required fields.
+   - `vatsimcid` – your numeric VATSIM ID
+   - `realname` – your real name
+   - `obscallsign` – your observer callsign, e.g. `AB_OBS`
+   - `vatsimrating` – abbreviation or EuroScope profile number (`S1=1`, `S2=2`, `S3=3`, `C1=4`, `C3=6`), e.g. `vatsimrating=C3` or `vatsimrating=6`
+5. Adjust other options as needed. Leave `vatsimpasswd` and `hoppiecode` blank to enter them manually in EuroScope.
+6. Save the file and run `run.bat` again. If the updater lists errors, press **Enter** to open the displayed file or **Esc** to exit and edit it yourself. Save your corrections and restart the updater.
 
 | Setting | What to check |
 | --- | --- |
 | `esdocsdir` | Folder containing AIRAC data. The default is `%APPDATA%\EuroScope`. |
 | `esappdir` | Folder containing the EuroScope application. |
 | `packagedir` | Folder containing downloaded packages. Defaults to Downloads. |
+| `backupdir` | Full path for backups. Choose a folder different from `esdocsdir`. |
 
-**Keep your configuration private.** The password and Hoppie code are stored in plain text. Never upload `config.txt` or include credentials in screenshots or bug reports.
+Each startup screen shows the path to the active `config.txt`. Changes take effect on the next launch. The updater adds missing entries and preserves existing values and comments, so older comments may be out of date.
+
+**Keep your configuration private.** The password and Hoppie code are stored in plain text. Never upload `config.txt` or include credentials or personal paths in screenshots or bug reports.
 
 ## Update an AIRAC package
 

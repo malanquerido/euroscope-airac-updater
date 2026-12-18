@@ -24,16 +24,24 @@ Mit diesem PowerShell-Skript für Windows kannst du bei jedem AIRAC-Wechsel das 
 1. Schließe EuroScope und sichere deine EuroScope-Daten zusätzlich an einem separaten Ort. Der Updater ersetzt frühere Sicherungen desselben Pakets. Lass EuroScope geschlossen, bis das Update abgeschlossen ist.
 2. [Lade den Updater als ZIP herunter](https://github.com/malanquerido/euroscope-airac-updater/releases/latest/download/euroscope-airac-updater.zip). Entpacke alle drei Dateien zusammen in einen Ordner mit Schreibzugriff außerhalb deines EuroScope-Datenordners.
 3. Starte `run.bat` per Doppelklick. Der Updater legt daneben `config.txt` an. Drücke **Enter**, um die Datei im Windows-Editor zu öffnen, oder **Esc**, um sie selbst in einem anderen Editor zu öffnen. Der Updater schließt sich in beiden Fällen. Lass `update.ps1` unverändert.
-4. Prüfe die unten genannten Pfade und trage deine numerische VATSIM-ID (`vatsimcid`), deinen Namen (`realname`), dein Observer-Rufzeichen (`obscallsign`, z. B. `AB_OBS`) und dein Rating (`vatsimrating`) ein. Verwende das Kürzel oder die EuroScope-Profilnummer (`S1=1`, `S2=2`, `S3=3`, `C1=4`, `C3=6`), z. B. `vatsimrating=C3` oder `vatsimrating=6`. Passe die übrigen Optionen nach Bedarf an. Lass `vatsimpasswd` und `hoppiecode` leer, wenn du sie in EuroScope manuell eingeben und nicht im Klartext speichern möchtest.
-5. Speichere die Datei und starte `run.bat` erneut. Falls der Updater Probleme mit den Einstellungen meldet, korrigiere sie in `config.txt` und starte ihn noch einmal.
+4. Prüfe die Pfade in der Tabelle und fülle die vier Pflichtfelder aus.
+   - `vatsimcid` – deine numerische VATSIM-ID
+   - `realname` – dein Name
+   - `obscallsign` – dein Observer-Rufzeichen, z. B. `AB_OBS`
+   - `vatsimrating` – Kürzel oder EuroScope-Profilnummer (`S1=1`, `S2=2`, `S3=3`, `C1=4`, `C3=6`), z. B. `vatsimrating=C3` oder `vatsimrating=6`
+5. Passe die übrigen Optionen nach Bedarf an. Lass `vatsimpasswd` und `hoppiecode` leer, wenn du sie in EuroScope manuell eingeben möchtest.
+6. Speichere die Datei und starte `run.bat` erneut. Falls der Updater Fehler auflistet, öffne die angezeigte Datei mit **Enter** oder beende den Updater mit **Esc** und bearbeite sie selbst. Speichere deine Korrekturen und starte den Updater erneut.
 
 | Einstellung | Bedeutung |
 | --- | --- |
 | `esdocsdir` | Ordner mit den AIRAC-Daten. Voreingestellt ist `%APPDATA%\EuroScope`. |
 | `esappdir` | Installationsordner von EuroScope. |
 | `packagedir` | Ordner für heruntergeladene Pakete. Voreingestellt ist dein Downloadordner. |
+| `backupdir` | Vollständiger Pfad für Sicherungen. Wähle einen anderen Ordner als `esdocsdir`. |
 
-**Schütze deine Zugangsdaten.** Passwort und Hoppie-Code stehen im Klartext in der Datei. Lade `config.txt` niemals hoch und entferne Zugangsdaten aus Screenshots und Fehlerberichten.
+Jeder Startbildschirm zeigt den Pfad zur verwendeten `config.txt`. Änderungen gelten ab dem nächsten Start. Der Updater ergänzt fehlende Einträge und behält vorhandene Werte und Kommentare bei. Ältere Kommentare können daher vom aktuellen Stand abweichen.
+
+**Schütze deine Zugangsdaten.** Passwort und Hoppie-Code stehen im Klartext in der Datei. Lade `config.txt` niemals hoch und entferne Zugangsdaten und persönliche Pfade aus Screenshots und Fehlerberichten.
 
 ## AIRAC-Paket aktualisieren
 

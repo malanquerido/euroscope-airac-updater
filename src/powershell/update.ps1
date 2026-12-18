@@ -4,27 +4,35 @@ param([string]$origRoot)
 # Edit config.txt beside run.bat. This template also supplies missing settings during upgrades.
 $defaultConfig = @"
 # SET VARIABLES
-packagedir=$($env:USERPROFILE)\Downloads					# DIRECTORY WHERE DOWNLOADED PACKAGES ARE SAVED
-esdocsdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope				# EUROSCOPE DOCUMENTS DIRECTORY
-esappdir=$(${env:PROGRAMFILES(X86)})\EuroScope					# EUROSCOPE APPLICATION DIRECTORY
-backupdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Backups		# DESTINATION FOR BACKUPS OF PREVIOUS FILES
-customfilesdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Custom		# SOURCE FOR CUSTOM FILES (OPTIONAL)
-frsscturl=									# URL TO FRS_SCT.zip (OPTIONAL)
-vatsimcid=VATSIM-ID								# YOUR VATSIM ID
-vatsimpasswd=								# OPTIONAL VATSIM PASSWORD (PLAIN TEXT)
-vatsimrating=YOUR-RATING							# EUROSCOPE RATING (S1=1, S2=2, S3=3, C1=4, C3=6)
-defaultserver=AUTOMATIC								# DEFAULT VATSIM SERVER
-obscallsign=XX_OBS								# YOUR OBSERVER CALLSIGN
-realname=YOUR-NAME								# YOUR REAL NAME
-hoppiecode=							# OPTIONAL HOPPIE CODE
+packagedir=$($env:USERPROFILE)\Downloads	# Folder for downloaded ZIP packages
+esdocsdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope	# EuroScope data folder
+esappdir=$(${env:PROGRAMFILES(X86)})\EuroScope	# Folder containing EuroScope.exe
+backupdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Backups	# Full backup path, different from esdocsdir
+customfilesdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Custom	# Source folder when usecustomfiles=Y
+frsscturl=	# Optional URL for FRS_SCT.zip
+vatsimcid=VATSIM-ID	# Required numeric VATSIM ID
+vatsimpasswd=	# Optional password, stored in plain text
+vatsimrating=YOUR-RATING	# Required rating or number (S1=1, S2=2, S3=3, C1=4, C3=6)
+defaultserver=AUTOMATIC	# VATSIM server name or AUTOMATIC
+obscallsign=XX_OBS	# Required observer callsign ending in _OBS
+realname=YOUR-NAME	# Required real name
+hoppiecode=	# Optional Hoppie code, stored in plain text
 
 # SET SCRIPT OPTIONS
-autoupdate=Y									# AUTOMATICALLY UPDATE THIS SCRIPT (Y = Yes, N = No)
-usesubdirs=Y									# USE SUBDIRECTORIES FOR PACKAGES (Y = Yes, N = No)
-usecustomfiles=N								# USE/COPY CUSTOM FILES (Y = Yes, N = No)
-delpackage=N									# DELETE ZIP-PACKAGE AFTER INSTALL? (Y = Yes, N = No)
-startes=Y									# START EUROSCOPE AFTER SUCCESSFUL AIRAC UPDATE? (Y = Yes, N = No)
+autoupdate=Y	# Update this script from GitHub Releases (Y/N)
+usesubdirs=Y	# Use a separate folder for each package (Y/N)
+usecustomfiles=N	# Copy files from customfilesdir (Y/N)
+delpackage=N	# Delete the ZIP after installation (Y/N)
+startes=Y	# Start EuroScope after a successful update (Y/N)
 "@
+
+# Align generated comments after Windows paths have been expanded.
+$template = $defaultConfig -split '\r?\n'
+$width = ($template -replace '\t#.*$' | Measure-Object -Property Length -Maximum).Maximum
+$defaultConfig = $(foreach ($line in $template) {
+    $setting, $comment = $line -split '\t#', 2
+    if ($comment) { $setting.PadRight($width + 1) + "`t#" + $comment } else { $line }
+}) -join [Environment]::NewLine
 
 <# ########################################################################
 ##############        BASE CODE OF THE SCRIPT FOLLOWS        ##############
@@ -353,7 +361,7 @@ function Write-UpdaterDivider {
     Write-Host ''
 }
 
-function Write-UpdaterHeader {
+function Write-UpdaterHeader($Title, $Before, $After) {
     Write-Host ("`n" * 30) -NoNewline
     $welcomeTitle = '  EUROSCOPE AIRAC UPDATER'
     Write-Host ($welcomeTitle.PadRight(73 - $scriptversion.Length) + "$scriptversion  ") -ForegroundColor White -BackgroundColor DarkBlue -NoNewline
@@ -361,6 +369,10 @@ function Write-UpdaterHeader {
     Write-Host '  brought to you by twitch.tv/malanquerido'
     Write-Host ''
     Write-UpdaterDivider
+    Write-Host "  $Title" -ForegroundColor Cyan
+    Write-FileLine "  $Before " 'config.txt' $After
+    Write-Host "  $configFile"
+    Write-Host ''
 }
 
 function Write-UpdaterWarning([string]$Message) {
@@ -376,12 +388,8 @@ function Write-FileLine($Before, $FileName, $After) {
 }
 
 function Show-SetupScreen {
-    Write-UpdaterHeader
     if ($firstRun) {
-        Write-Host '  First-time setup' -ForegroundColor Cyan
-        Write-FileLine '  A new ' 'config.txt' ' has been created. Please review the following.'
-        Write-Host "  $configFile"
-        Write-Host ''
+        Write-UpdaterHeader 'First-time setup' 'A new' ' has been created. Review the settings below.'
         Write-Host '  1. Check packagedir, esdocsdir, esappdir and backupdir.'
         Write-Host '  2. Set vatsimcid, realname, obscallsign and vatsimrating.'
         Write-Host '  3. Optionally adjust the default settings to your preferences.'
@@ -391,11 +399,8 @@ function Show-SetupScreen {
         Write-Host ''
         Write-UpdaterWarning 'Credentials in config.txt are stored in plain text.'
     } else {
-        Write-Host '  Check config.txt' -ForegroundColor Cyan
-        Write-Host "  $configFile"
-        Write-Host ''
+        Write-UpdaterHeader 'Check config.txt' 'Correct the following settings in' ' before continuing.'
         if ($addedMessage) { Write-Host "  $addedMessage" -ForegroundColor Yellow }
-        Write-Host '  Please correct the following settings.'
         foreach ($issue in $issues) { Write-Host "  - $issue" }
         Write-Host ''
         Write-UpdaterWarning 'No AIRAC files were changed.'
@@ -649,12 +654,10 @@ if (!(Test-Path -LiteralPath $esappdir)) { Stop-UpdateWithError 'EuroScope Appli
 if ($usecustomfiles.contains("Y") -and !(Test-Path -LiteralPath $customfilesdir)) { Stop-UpdateWithError 'Custom files directory not found. Please specify the directory in config.txt or disable custom files.' }
 
 # WELCOME SCREEN AND PROMPT FOR THE LATEST PACKAGE FILENAME OR FIR TO DOWNLOAD
-Write-UpdaterHeader
+Write-UpdaterHeader 'AIRAC update' 'This update uses the settings saved in' '.'
 Write-Host '  This script backs up your existing AIRAC files, installs the newest'
 Write-Host '  package, and applies your EuroScope settings.'
-Write-Host ''
-Write-FileLine '  You can change your settings and credentials in ' 'config.txt' '.'
-Write-Host '  Changes take effect the next time you run the updater.'
+Write-Host '  Changes to config.txt take effect the next time you run the updater.'
 Write-Host ''
 Write-FileLine '  For further profile and plugin tweaks, also see ' 'custom-sample.ps1' '.'
 Write-FileLine '  Copy it to ' 'custom.ps1' ' beside run.bat and edit it to suit your setup.'
