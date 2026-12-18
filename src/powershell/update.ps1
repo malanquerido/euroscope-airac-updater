@@ -10,12 +10,12 @@ esappdir=$(${env:PROGRAMFILES(X86)})\EuroScope	# Folder containing EuroScope.exe
 backupdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Backups	# Full backup path, different from esdocsdir
 customfilesdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Custom	# Source folder when usecustomfiles=Y
 frsscturl=	# Optional URL for FRS_SCT.zip
-vatsimcid=VATSIM-ID	# Required numeric VATSIM ID
+vatsimcid=0000000	# Required numeric VATSIM ID
 vatsimpasswd=	# Optional password, stored in plain text
-vatsimrating=YOUR-RATING	# Required rating or number (S1=1, S2=2, S3=3, C1=4, C3=6)
+vatsimrating=XX	# Required rating or number (S1=1, S2=2, S3=3, C1=4, C3=6)
 defaultserver=AUTOMATIC	# VATSIM server name or AUTOMATIC
 obscallsign=XX_OBS	# Required observer callsign ending in _OBS
-realname=YOUR-NAME	# Required real name
+realname=YourName	# Required real name
 hoppiecode=	# Optional Hoppie code, stored in plain text
 
 # SET SCRIPT OPTIONS
@@ -29,9 +29,11 @@ startes=Y	# Start EuroScope after a successful update (Y/N)
 # Align generated comments after Windows paths have been expanded.
 $template = $defaultConfig -split '\r?\n'
 $width = ($template -replace '\t#.*$' | Measure-Object -Property Length -Maximum).Maximum
+# Leave room on either side of the placeholder lengths within a tab stop.
+$width = [int]([Math]::Ceiling($width / 8) * 8 + 1)
 $defaultConfig = $(foreach ($line in $template) {
     $setting, $comment = $line -split '\t#', 2
-    if ($comment) { $setting.PadRight($width + 1) + "`t#" + $comment } else { $line }
+    if ($comment) { $setting.PadRight($width) + "`t#" + $comment } else { $line }
 }) -join [Environment]::NewLine
 
 <# ########################################################################
@@ -512,7 +514,7 @@ if ($config.frsscturl) {
     }
 }
 if ($config.vatsimcid -notmatch '^[1-9][0-9]*$') { $issues.Add('vatsimcid - enter your numeric VATSIM ID.') }
-if (!$config.realname -or $config.realname -match '^YOUR[- ]NAME$') { $issues.Add('realname - enter your name.') }
+if (!$config.realname -or $config.realname -match '^YOUR[- ]?NAME$') { $issues.Add('realname - enter your name.') }
 if ($config.obscallsign -eq 'XX_OBS' -or $config.obscallsign -notmatch '^[A-Z0-9]+(_[A-Z0-9]+)*_OBS$') {
     $issues.Add('obscallsign - enter your observer callsign ending in _OBS.')
 }
