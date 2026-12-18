@@ -2,32 +2,25 @@
 
 The goal is to make each AIRAC update easy to repeat while keeping personal EuroScope settings intact.
 
-## Who we build for
+## Supported AeroNav packages
 
-Our current focus is VATSIM Germany controllers using AeroNav packages. We may expand to other AeroNav communities after checking how their packages are structured and testing with local controllers. Packages from other providers are outside the current scope.
-
-## Two ways to update
-
-- **PowerShell** — Keep the standalone script supported. Controllers who prefer the existing workflow should be able to keep using it without installing a graphical application.
-- **Graphical interface** — Add an optional Windows interface. Controllers should be able to choose their packages and settings once, then start each routine AIRAC update with one click.
-
-The GUI should offer controls for common preferences and continue to support `custom.ps1` for advanced changes. Editing settings in the GUI must preserve user-written scripts.
+The updater already supports the vatger packages **EDGG**, **EDMM** and **EDWW**, as well as **EXCXO**. We may add more AeroNav packages after checking their structure and testing with local controllers. Packages from other providers are outside the current scope.
 
 ## Development priorities
 
-1. **Stabilize the PowerShell updater first.** Focus on reliable updates that preserve settings. Test the existing workflow before changing how users interact with it.
-2. **Then prototype the Windows GUI.** Start with the first-time setup and the one-click update experience. If a download needs manual input or a check fails, explain what the controller needs to do next.
+1. **Stabilize the PowerShell updater first.** Test that updates preserve personal settings across all four supported packages.
+2. **Prototype a Windows GUI wrapper in the coming weeks.** Start with editing and saving common settings, then use them to run routine updates with one click. This is a target for prototype work. A public release date is still open.
 
-## Proposed technical approach
+## How the wrapper should work
 
-Explore sharing the PowerShell update logic between the console and the graphical interface. Both could use the same package discovery, validation, backup, installation and settings routines. Each interface would collect user input and show progress and errors in its own way.
+PowerShell will continue to handle package discovery, validation, backups, installation and customization. Controllers can keep running the standalone script without installing the GUI.
 
-A small prototype could start with package selection. Given the same FIR or local ZIP, both interfaces should identify the same package and report the same validation result before changing any EuroScope files.
+The wrapper should load existing preferences from `config.txt`, let controllers edit selected settings and save them for future AIRAC cycles. For example, changing the observer callsign once should apply it on subsequent updates, whether started from the GUI or the script. Saving preferences must preserve other settings and leave `custom.ps1` intact for advanced customizations.
 
-The GUI framework and distribution format remain open. No delivery dates have been set.
+The GUI should show progress and explain when a manual download or other action is needed. The GUI framework and distribution format remain open.
 
 ## Available today
 
 The [PowerShell updater](README.md) supports automatic and manual AeroNav package downloads, backups and personal settings. [GitHub Releases](https://github.com/malanquerido/euroscope-airac-updater/releases) provide the updater ZIP and checksums. See the [changelog](CHANGELOG.md) for release history.
 
-[Suggest a feature](https://github.com/malanquerido/euroscope-airac-updater/issues/new/choose) or join the [VATSIM Germany discussion](https://board.vatsim-germany.org/threads/tool-powershell-script-fuer-airac-update-mit-erhaltung-eigener-einstellungen.69729/).
+[Suggest a feature](https://github.com/malanquerido/euroscope-airac-updater/issues/new/choose) or join the [vatger discussion](https://board.vatsim-germany.org/threads/tool-powershell-script-fuer-airac-update-mit-erhaltung-eigener-einstellungen.69729/).

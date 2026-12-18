@@ -5,7 +5,7 @@ This Windows utility installs fresh AeroNav packages for VATSIM controllers and 
 ## Contribution workflow
 
 - Use English for code, comments, commits, release notes and primary documentation. Keep the German README in sync.
-- Keep changes focused. Discuss architectural changes, new dependencies and compatibility breaks before implementation. Keep the standalone PowerShell updater supported alongside the planned optional GUI. The shared engine described in [ROADMAP.md](ROADMAP.md) is a proposal.
+- Keep changes focused. Discuss architectural changes, new dependencies and compatibility breaks before implementation. Keep the PowerShell updater usable on its own. The planned [GUI wrapper](ROADMAP.md) should call the same PowerShell logic and save preferences in config.txt for subsequent updates.
 - Use a dedicated branch with a `feature/`, `fix/`, `docs/`, `refactor/` or `chore/` prefix. Open a pull request against `main`. Never push directly or force-push to `main`.
 
 ## Maintainer approval
@@ -26,7 +26,7 @@ This Windows utility installs fresh AeroNav packages for VATSIM controllers and 
 - Preserve config.txt, custom.ps1 and existing preferences. Add defaults for missing settings only. Validate downloads before installation.
 - Never commit credentials, private settings, backups or AIRAC packages. Keep sensitive data out of logs, errors and issue reports.
 - Run ./tests/SelfUpdate.ps1 and relevant regression tests in isolated directories with mocked network responses. Use a real EuroScope installation only with explicit permission. Report test coverage and any remaining Windows checks.
-- Keep README.md and README.de.md in sync. Record user-facing changes under Unreleased in CHANGELOG.md and agreed plans in ROADMAP.md.
+- Use lowercase `vatger` for the community name. Keep README.md and README.de.md in sync. Record user-facing changes under Unreleased in CHANGELOG.md and agreed plans in ROADMAP.md.
 
 ## Releases
 
