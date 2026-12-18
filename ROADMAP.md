@@ -9,7 +9,14 @@ Our current focus is VATSIM Germany controllers using AeroNav packages. We may e
 ## Two ways to update
 
 - **PowerShell** — Keep the standalone script supported. Controllers who prefer the existing workflow should be able to keep using it without installing a graphical application.
-- **Graphical interface** — Add an optional Windows interface so controllers can set up and run routine updates without editing PowerShell code.
+- **Graphical interface** — Add an optional Windows interface. Controllers should be able to choose their packages and settings once, then start each routine AIRAC update with one click.
+
+The GUI should offer controls for common preferences and continue to support `custom.ps1` for advanced changes. Editing settings in the GUI must preserve user-written scripts.
+
+## Development priorities
+
+1. **Stabilize the PowerShell updater first.** Focus on reliable updates that preserve settings. Test the existing workflow before changing how users interact with it.
+2. **Then prototype the Windows GUI.** Start with the first-time setup and the one-click update experience. If a download needs manual input or a check fails, explain what the controller needs to do next.
 
 ## Proposed technical approach
 
@@ -17,7 +24,7 @@ Explore sharing the PowerShell update logic between the console and the graphica
 
 A small prototype could start with package selection. Given the same FIR or local ZIP, both interfaces should identify the same package and report the same validation result before changing any EuroScope files.
 
-The interface design, handling of advanced customizations in the GUI and development sequence remain open. No delivery dates have been set.
+The GUI framework and distribution format remain open. No delivery dates have been set.
 
 ## Available today
 
