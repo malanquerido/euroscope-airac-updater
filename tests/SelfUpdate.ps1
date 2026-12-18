@@ -25,16 +25,7 @@ function Invoke-WebRequest($Uri, [switch]$UseBasicParsing, $TimeoutSec, $OutFile
     Copy-Item $zip $OutFile
 }
 try {
-    # Run the real configuration code in the temporary installation folder.
-    $defaults = $source.Substring($source.IndexOf('$defaultConfig ='), $source.IndexOf('# SET VERSION') - $source.IndexOf('$defaultConfig ='))
-    $configStart = $source.IndexOf('$configFile =')
-    $init = [scriptblock]::Create($defaults + $source.Substring($configStart, $start - $configStart))
-    . $init
-    if ($config.autoupdate -ne 'Y') { throw 'New installations must enable self-updates.' }
-    Set-Content $configFile 'autoupdate=N'
-    . $init
-    if ($config.autoupdate -ne 'N') { throw 'Existing opt-out was overwritten.' }
-    Write-Host 'PASS new installation and existing opt-out'
+    & (Join-Path $PSScriptRoot 'Configuration.ps1')
 
     Set-Content $block ($source.Substring($start, $end-$start) + "`nexit 0")
     $payload = New-Item -ItemType Directory -Path (Join-Path $root 'payload')

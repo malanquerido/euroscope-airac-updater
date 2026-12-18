@@ -6,6 +6,7 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions use 
 
 ### Added
 
+- First-run setup creates config.txt and stops with editing instructions. Later runs report missing and invalid settings together and insert missing options in template order.
 - Development guidelines, a roadmap, issue forms and a pull request template.
 - Screenshot of the FIR prompt in both READMEs.
 

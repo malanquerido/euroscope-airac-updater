@@ -1,7 +1,7 @@
 param([string]$origRoot)
 
 # SET VALUES FOR INITIAL RUN
-# ATTENTION: AFTER INITIAL RUN, CHANGE SETTINGS IN config.txt OR DELETE config.txt FOR AUTOMATIC CREATION FROM FOLLOWING VALUES
+# Edit config.txt beside run.bat. This template also supplies missing settings during upgrades.
 $defaultConfig = @"
 # SET VARIABLES
 packagedir=$($env:USERPROFILE)\Downloads					# DIRECTORY WHERE DOWNLOADED PACKAGES ARE SAVED
@@ -11,12 +11,12 @@ backupdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Backups		# DESTINATION 
 customfilesdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Custom		# SOURCE FOR CUSTOM FILES (OPTIONAL)
 frsscturl=									# URL TO FRS_SCT.zip (OPTIONAL)
 vatsimcid=VATSIM-ID								# YOUR VATSIM ID
-vatsimpasswd=PASSWORD								# YOUR VATSIM PASSWORD
+vatsimpasswd=								# OPTIONAL VATSIM PASSWORD (PLAIN TEXT)
 vatsimrating=1									# YOUR VATSIM CONTROLLER RATING (1 = S1, 2 = S2, 3 = S3, 4 = C1)
 defaultserver=AUTOMATIC								# DEFAULT VATSIM SERVER
 obscallsign=XX_OBS								# YOUR OBSERVER CALLSIGN
 realname=YOUR-NAME								# YOUR REAL NAME
-hoppiecode=YOUR-HOPPIE-CODE							# YOUR HOPPIE CODE
+hoppiecode=							# OPTIONAL HOPPIE CODE
 
 # SET SCRIPT OPTIONS
 autoupdate=Y									# AUTOMATICALLY UPDATE THIS SCRIPT (Y = Yes, N = No)
@@ -80,6 +80,14 @@ if (-not $origRoot) {
             continue
         }
         if ($LASTEXITCODE -eq 0) { exit 0 }
+        if ($LASTEXITCODE -eq 43) {
+            # Keep setup instructions visible without starting another update.
+            if (![Console]::IsInputRedirected) {
+                Write-Host 'Press any key to close this window.'
+                [void][Console]::ReadKey($true)
+            }
+            exit 0
+        }
         if ($LASTEXITCODE -eq 42) { continue } # Run the newly installed script.
         Stop-UpdateWithError
     }
@@ -326,32 +334,128 @@ $configFile = Join-Path $origRoot 'config.txt'
 $customScript = Join-Path $origRoot 'custom.ps1'
 $customSample = Join-Path $origRoot 'custom-sample.ps1'
 
-# CHECK IF CONFIGURATION FILE EXISTS. IF NOT, CREATE IT WITH DEFAULT VALUES
-if (-not (Test-Path $configFile)) {
-	Write-Host "Configuration file not found. Creating config.txt with default settings..." -ForegroundColor Yellow
-	# Create the config.txt file with default settings
-	$defaultConfig | Out-File -FilePath $configFile -Encoding UTF8 -ErrorAction Stop
+# Configuration must be ready before any network request or installation.
+if (-not (Test-Path -LiteralPath $configFile -ErrorAction Stop)) {
+    [IO.File]::WriteAllText($configFile, $defaultConfig + [Environment]::NewLine, [Text.Encoding]::UTF8)
+    Write-Host 'EuroScope AIRAC Updater - First-time setup' -ForegroundColor Cyan
+    Write-Host "Created $configFile"
+    Write-Host '1. Close this window and open config.txt in Notepad.'
+    Write-Host '2. Check packagedir, esdocsdir, esappdir and backupdir.'
+    Write-Host '3. Set vatsimcid, realname and obscallsign. Check vatsimrating.'
+    Write-Host '   Leave vatsimpasswd and hoppiecode blank if unused.'
+    Write-Host '4. Save config.txt and double-click run.bat again.'
+    Write-Host 'Keep config.txt private. Credentials are stored in plain text.' -ForegroundColor Yellow
+    exit 43
 }
 
-# READ CONFIGURATION FILE, CONVERT TO TRIMMED DICTIONARY WHILE IGNORING EMPTY LINES, TABS AND COMMENTS
+# Preserve user comments, unknown keys and the order of existing settings.
+$lines = [Collections.Generic.List[string]]::new()
+# Notepad may save UTF-8 without a BOM. Fall back to the Windows code page for older files.
+try {
+    $lines.AddRange([IO.File]::ReadAllLines($configFile, [Text.UTF8Encoding]::new($false, $true)))
+} catch [Text.DecoderFallbackException] {
+    $lines.AddRange([IO.File]::ReadAllLines($configFile, [Text.Encoding]::Default))
+}
 $config = @{}
-foreach ($configLine in (Get-Content -LiteralPath $configFile -ErrorAction Stop)) {
-	if ($configLine -notmatch '^\s*[^\s#=][^=]*=') { continue }
-	$line = $configLine -split '=', 2 # SPLIT ONLY AT FIRST EQUAL SIGN TO ALLOW EQUAL SIGNS IN PASSWORDS ETC.
-	$key = $line[0].Trim()
-	$value = ($line[1] -replace '\s*#.*', '' -replace '\t', '').Trim()
-	$config[$key] = $value
+$issues = [Collections.Generic.List[string]]::new()
+$lineNumber = 0
+foreach ($line in $lines) {
+    $lineNumber++
+    if ($line -match '^\s*(#|$)') { continue }
+    if ($line -notmatch '^\s*([^#=\s]+)\s*=(.*)$') {
+        $issues.Add("Line $lineNumber - expected a setting in the form name=value.")
+        continue
+    }
+    $key = $Matches[1]
+    # Only a whitespace-separated # starts an inline comment. Passwords may contain # or =.
+    $value = ($Matches[2] -replace '\s+#.*$', '').Trim()
+    if ($config.ContainsKey($key)) { $issues.Add("Line $lineNumber - duplicate setting. Keep one entry per setting.") }
+    $config[$key] = $value
 }
 
-# ADD NEW DEFAULT SETTINGS TO EXISTING CONFIGURATION FILES
-$missingSettings = foreach ($defaultLine in ($defaultConfig -split '\r?\n')) {
-	if ($defaultLine -match '^([^#=]+)=' -and -not $config.ContainsKey($Matches[1].Trim())) {
-		$config[$Matches[1].Trim()] = ($defaultLine -split '=', 2)[1].Split('#')[0].Trim()
-		$defaultLine
-	}
+# Walk the template in order. Insert after the preceding key or section heading.
+$position = 0
+$added = [Collections.Generic.List[string]]::new()
+foreach ($templateLine in ($defaultConfig -split '\r?\n')) {
+    if (!$templateLine) { continue }
+    $header = $templateLine.StartsWith('#')
+    if ($header) {
+        $pattern = '^\s*' + [regex]::Escape($templateLine) + '\s*$'
+    } else {
+        $key, $raw = $templateLine -split '=', 2
+        $pattern = '^\s*' + [regex]::Escape($key) + '\s*='
+    }
+    $index = 0
+    while ($index -lt $lines.Count -and $lines[$index] -notmatch $pattern) { $index++ }
+    if ($index -lt $lines.Count) {
+        $position = $index + 1
+    } elseif (!$header) {
+        $lines.Insert($position, $templateLine)
+        $position++
+        $added.Add($key)
+        $config[$key] = ($raw -replace '\s+#.*$', '').Trim()
+    }
 }
-if ($missingSettings) {
-	Add-Content -LiteralPath $configFile -Value (@('') + $missingSettings) -ErrorAction Stop
+if ($added.Count -and $issues.Count) {
+    $issues.Add("Missing settings: $($added -join ', '). Fix the file format first, then restart to add them.")
+} elseif ($added.Count) {
+    # Stage beside the original so a failed write cannot truncate the user's file.
+    $stagedConfig = Join-Path $origRoot ([guid]::NewGuid().ToString() + '.tmp')
+    try {
+        [IO.File]::WriteAllLines($stagedConfig, $lines.ToArray(), [Text.Encoding]::UTF8)
+        [IO.File]::Replace($stagedConfig, $configFile, [NullString]::Value)
+    } finally {
+        if ([IO.File]::Exists($stagedConfig)) { [IO.File]::Delete($stagedConfig) }
+    }
+    Write-Host "Missing settings added to config.txt with defaults: $($added -join ', ')." -ForegroundColor Yellow
+}
+
+foreach ($option in 'autoupdate','usesubdirs','usecustomfiles','delpackage','startes') {
+    if ($config[$option] -notmatch '^[YN]$') { $issues.Add("$option - enter Y or N.") }
+    else { $config[$option] = $config[$option].ToUpperInvariant() }
+}
+foreach ($key in 'packagedir','esdocsdir','esappdir','customfilesdir') {
+    if ($key -eq 'customfilesdir' -and $config.usecustomfiles -ne 'Y') { continue }
+    if (![IO.Directory]::Exists($config[$key])) { $issues.Add("$key - enter an existing folder.") }
+}
+if ($config.startes -eq 'Y' -and [IO.Directory]::Exists($config.esappdir) -and
+    ![IO.File]::Exists((Join-Path $config.esappdir 'EuroScope.exe'))) {
+    $issues.Add('esappdir - choose the folder containing EuroScope.exe.')
+}
+try {
+    $backupPath = [IO.Path]::GetFullPath($config.backupdir)
+    $docsPath = if ($config.esdocsdir) { [IO.Path]::GetFullPath($config.esdocsdir) }
+    if (![IO.Path]::IsPathRooted($config.backupdir) -or [IO.File]::Exists($backupPath) -or
+        ($docsPath -and $backupPath.TrimEnd('\','/') -eq $docsPath.TrimEnd('\','/'))) {
+        throw 'Invalid backup path'
+    }
+} catch {
+    $issues.Add('backupdir - enter a full backup folder path different from esdocsdir.')
+}
+if ($config.frsscturl) {
+    $url = $null
+    if (![uri]::TryCreate($config.frsscturl, [UriKind]::Absolute, [ref]$url) -or
+        $url.Scheme -notin 'http','https' -or $url.AbsolutePath -notlike '*.zip') {
+        $issues.Add('frsscturl - enter an HTTP(S) ZIP URL or leave it blank.')
+    }
+}
+if ($config.vatsimcid -notmatch '^[1-9][0-9]*$') { $issues.Add('vatsimcid - enter your numeric VATSIM ID.') }
+if (!$config.realname -or $config.realname -match '^YOUR[- ]NAME$') { $issues.Add('realname - enter your name.') }
+if ($config.obscallsign -eq 'XX_OBS' -or $config.obscallsign -notmatch '^[A-Z0-9]+(_[A-Z0-9]+)*_OBS$') {
+    $issues.Add('obscallsign - enter your observer callsign ending in _OBS.')
+}
+if ($config.vatsimrating -notmatch '^(0|[1-9]|1[0-2])$') {
+    $issues.Add('vatsimrating - enter a numeric VATSIM rating from 0 to 12.')
+}
+if ($config.defaultserver -notmatch '^\S+$') { $issues.Add('defaultserver - enter AUTOMATIC or a server name.') }
+if ($config.vatsimpasswd -eq 'PASSWORD') { $issues.Add('vatsimpasswd - replace the placeholder or leave blank.') }
+if ($config.hoppiecode -eq 'YOUR-HOPPIE-CODE') { $issues.Add('hoppiecode - replace the placeholder or leave blank.') }
+if ($issues.Count) {
+    Write-Host 'EuroScope AIRAC Updater - Check config.txt' -ForegroundColor Yellow
+    Write-Host "Open $configFile in Notepad."
+    foreach ($issue in $issues) { Write-Host "  - $issue" }
+    Write-Host 'Save config.txt and double-click run.bat again. No AIRAC files were changed.'
+    exit 43
 }
 
 # UPDATE THIS SCRIPT BEFORE STARTING THE AIRAC UPDATE
@@ -471,9 +575,9 @@ $startes		= if ($config['startes']) { $config['startes'] } else { "Y" }
 
 # CHECK IF EUROSCOPE IS RUNNING AND INSTALLATION DIRECTORIES EXIST
 if (Get-Process 'euroscope' -ErrorAction SilentlyContinue) { Stop-UpdateWithError 'EuroScope seems to be running. Please close before updating your AIRAC.' }
-if (!(Test-Path -Path $esdocsdir)) { Stop-UpdateWithError 'EuroScope Documents directory not found. Please specify the directory in config.txt.' }
-if (!(Test-Path -Path $esappdir)) { Stop-UpdateWithError 'EuroScope Application directory not found. Please specify the directory in config.txt.' }
-if ($usecustomfiles.contains("Y") -and !(Test-Path -Path $customfilesdir)) { Stop-UpdateWithError 'Custom files directory not found. Please specify the directory in config.txt or disable custom files.' }
+if (!(Test-Path -LiteralPath $esdocsdir)) { Stop-UpdateWithError 'EuroScope Documents directory not found. Please specify the directory in config.txt.' }
+if (!(Test-Path -LiteralPath $esappdir)) { Stop-UpdateWithError 'EuroScope Application directory not found. Please specify the directory in config.txt.' }
+if ($usecustomfiles.contains("Y") -and !(Test-Path -LiteralPath $customfilesdir)) { Stop-UpdateWithError 'Custom files directory not found. Please specify the directory in config.txt or disable custom files.' }
 
 # WELCOME SCREEN AND PROMPT FOR THE LATEST PACKAGE FILENAME OR FIR TO DOWNLOAD
 Write-Host ("`n" * 30) -NoNewline
@@ -627,7 +731,7 @@ if (Test-Path -LiteralPath $customScript -PathType Leaf) {
 }
 
 # ROUTINE FOR FRSSCT IF FIR WITHIN GERMANY (ED)
-if ($frsscturl.contains(".zip") -and ($packagefir.StartsWith('ED','CurrentCultureIgnoreCase'))) {
+if ($frsscturl -and ($packagefir.StartsWith('ED','CurrentCultureIgnoreCase'))) {
 	# CREATE FRSSCT DIRECTORY TO AVOID INTERFERENCE
 	$frssctdir = Join-Path $esdocsdir "_Update_FRSsct"
 	New-Item -ItemType Directory -Path "$frssctdir"

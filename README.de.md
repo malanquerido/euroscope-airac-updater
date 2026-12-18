@@ -10,8 +10,9 @@ Mit diesem PowerShell-Skript für Windows kannst du bei jedem AIRAC-Wechsel das 
 
 1. Schließe EuroScope und sichere deine EuroScope-Daten zusätzlich an einem separaten Ort. Der Updater ersetzt frühere Sicherungen desselben Pakets. Lass EuroScope geschlossen, bis das Update abgeschlossen ist.
 2. [Lade den Updater als ZIP herunter](https://github.com/malanquerido/euroscope-airac-updater/releases/latest/download/euroscope-airac-updater.zip). Entpacke alle drei Dateien zusammen in einen Ordner mit Schreibzugriff außerhalb deines EuroScope-Datenordners.
-3. Starte `run.bat` per Doppelklick. Sobald die Abfrage nach dem Paket erscheint, schließe das Fenster. Der Updater hat neben `run.bat` die Datei `config.txt` angelegt.
-4. Öffne `config.txt` in einem Texteditor. Prüfe die folgenden Pfade und ersetze die Platzhalter für deine VATSIM-Daten und gegebenenfalls deinen Hoppie-Code. Speichere die Datei und starte `run.bat` erneut, damit das Skript die Änderungen einliest.
+3. Starte `run.bat` einmal per Doppelklick. Sobald der Updater daneben die Datei `config.txt` angelegt hat, schließe das Fenster. Lass `update.ps1` unverändert.
+4. Öffne `config.txt` im Editor. Prüfe die unten genannten Pfade und trage deine numerische VATSIM-ID (`vatsimcid`), deinen Namen (`realname`) und dein Observer-Rufzeichen (`obscallsign`, z. B. `AB_OBS`) ein. Prüfe dein Rating. Die Werte für `vatsimpasswd` und `hoppiecode` kannst du leer lassen. Behalte die Feldnamen und Gleichheitszeichen bei.
+5. Speichere die Datei und starte `run.bat` erneut. Falls der Updater Probleme mit den Einstellungen meldet, korrigiere sie in `config.txt` und starte ihn noch einmal.
 
 | Einstellung | Bedeutung |
 | --- | --- |
