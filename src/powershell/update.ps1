@@ -12,7 +12,7 @@ customfilesdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Custom		# SOURCE F
 frsscturl=									# URL TO FRS_SCT.zip (OPTIONAL)
 vatsimcid=VATSIM-ID								# YOUR VATSIM ID
 vatsimpasswd=								# OPTIONAL VATSIM PASSWORD (PLAIN TEXT)
-vatsimrating=1									# YOUR VATSIM CONTROLLER RATING (1 = S1, 2 = S2, 3 = S3, 4 = C1)
+vatsimrating=YOUR-RATING							# EUROSCOPE RATING (S1=1, S2=2, S3=3, C1=4, C3=6)
 defaultserver=AUTOMATIC								# DEFAULT VATSIM SERVER
 obscallsign=XX_OBS								# YOUR OBSERVER CALLSIGN
 realname=YOUR-NAME								# YOUR REAL NAME
@@ -81,10 +81,19 @@ if (-not $origRoot) {
         }
         if ($LASTEXITCODE -eq 0) { exit 0 }
         if ($LASTEXITCODE -eq 43) {
-            # Keep setup instructions visible without starting another update.
             if (![Console]::IsInputRedirected) {
-                Write-Host '  Press any key to close this window.'
-                [void][Console]::ReadKey($true)
+                Write-Host '  [Enter] Open config.txt in Notepad'
+                Write-Host '  [Esc]   Exit and edit manually'
+                do { $key = [Console]::ReadKey($true).Key } until ($key -in 'Enter','Escape')
+                if ($key -eq 'Enter') {
+                    $path = Join-Path $origRootValue 'config.txt'
+                    try {
+                        Start-Process -FilePath "$env:SystemRoot\System32\notepad.exe" -ArgumentList ('"{0}"' -f $path) -ErrorAction Stop
+                    } catch {
+                        Write-Warning "Could not open Notepad. Open $path manually. Press any key to exit."
+                        [void][Console]::ReadKey($true)
+                    }
+                }
             }
             # Close run.bat's dedicated -NoExit host after setup, never an existing shell.
             $launchArguments = [Environment]::GetCommandLineArgs()
@@ -368,23 +377,31 @@ function Write-FileLine($Before, $FileName, $After) {
 
 function Show-SetupScreen {
     Write-UpdaterHeader
-    $title = if ($firstRun) { 'First-time setup - config.txt created' } else { 'Check config.txt' }
-    Write-Host "  $title" -ForegroundColor Cyan
-    Write-FileLine '  Open ' 'config.txt' ' in Notepad after closing this window.'
-    Write-Host "  $configFile" -ForegroundColor Gray
-    Write-Host ''
     if ($firstRun) {
+        Write-Host '  First-time setup' -ForegroundColor Cyan
+        Write-FileLine '  A new ' 'config.txt' ' has been created. Please review the following.'
+        Write-Host "  $configFile"
+        Write-Host ''
         Write-Host '  1. Check packagedir, esdocsdir, esappdir and backupdir.'
-        Write-Host '  2. Set vatsimcid, realname and obscallsign. Check vatsimrating.'
-        Write-Host '     Leave vatsimpasswd and hoppiecode blank if unused.'
+        Write-Host '  2. Set vatsimcid, realname, obscallsign and vatsimrating.'
+        Write-Host '  3. Optionally adjust the default settings to your preferences.'
+        Write-Host ''
+        Write-Host '  Set vatsimpasswd and hoppiecode to have them applied automatically.'
+        Write-Host '  Otherwise, leave them blank and enter them manually in EuroScope.'
+        Write-Host ''
+        Write-UpdaterWarning 'Credentials in config.txt are stored in plain text.'
     } else {
+        Write-Host '  Check config.txt' -ForegroundColor Cyan
+        Write-Host "  $configFile"
+        Write-Host ''
         if ($addedMessage) { Write-Host "  $addedMessage" -ForegroundColor Yellow }
+        Write-Host '  Please correct the following settings.'
         foreach ($issue in $issues) { Write-Host "  - $issue" }
+        Write-Host ''
+        Write-UpdaterWarning 'No AIRAC files were changed.'
     }
     Write-Host ''
-    Write-Host '  Save config.txt and double-click run.bat again.'
-    if ($firstRun) { Write-UpdaterWarning 'Keep config.txt private. Credentials are stored in plain text.' }
-    else { Write-UpdaterWarning 'No AIRAC files were changed.' }
+    Write-Host '  Save your changes and double-click run.bat again.'
     Write-Host ''
     Write-UpdaterDivider
 }
@@ -494,8 +511,12 @@ if (!$config.realname -or $config.realname -match '^YOUR[- ]NAME$') { $issues.Ad
 if ($config.obscallsign -eq 'XX_OBS' -or $config.obscallsign -notmatch '^[A-Z0-9]+(_[A-Z0-9]+)*_OBS$') {
     $issues.Add('obscallsign - enter your observer callsign ending in _OBS.')
 }
-if ($config.vatsimrating -notmatch '^(0|[1-9]|1[0-2])$') {
-    $issues.Add('vatsimrating - enter a numeric VATSIM rating from 0 to 12.')
+# LastSession uses zero-based EuroScope indices. Slot 5 is unused.
+$ratings = @{ S1='1'; S2='2'; S3='3'; C1='4'; C3='6' }
+if ($ratings.ContainsKey($config.vatsimrating)) {
+    $config.vatsimrating = $ratings[$config.vatsimrating]
+} elseif ($config.vatsimrating -notmatch '^([0-46-9]|10|11)$') {
+    $issues.Add('vatsimrating - enter S1 (1), S2 (2), S3 (3), C1 (4) or C3 (6).')
 }
 if ($config.defaultserver -notmatch '^\S+$') { $issues.Add('defaultserver - enter AUTOMATIC or a server name.') }
 if ($config.vatsimpasswd -eq 'PASSWORD') { $issues.Add('vatsimpasswd - replace the placeholder or leave blank.') }
@@ -609,7 +630,7 @@ $customfilesdir	= if ($config['customfilesdir']) { $config['customfilesdir'] } e
 $frsscturl		= if ($config['frsscturl']) { $config['frsscturl'] } else { "" }
 $vatsimcid		= if ($config['vatsimcid']) { $config['vatsimcid'] } else { "YOUR VATSIM ID" }
 $vatsimpasswd	= if ($config['vatsimpasswd']) { $config['vatsimpasswd'] } else { "" }
-$vatsimrating	= if ($config['vatsimrating']) { $config['vatsimrating'] } else { "0" }
+$vatsimrating	= $config.vatsimrating
 $defaultserver	= if ($config['defaultserver']) { $config['defaultserver'] } else { "AUTOMATIC" }
 $obscallsign	= if ($config['obscallsign']) { $config['obscallsign'] } else { "XX_OBS" }
 $realname		= if ($config['realname']) { $config['realname'] } else { "YOUR NAME" }
@@ -630,8 +651,10 @@ if ($usecustomfiles.contains("Y") -and !(Test-Path -LiteralPath $customfilesdir)
 # WELCOME SCREEN AND PROMPT FOR THE LATEST PACKAGE FILENAME OR FIR TO DOWNLOAD
 Write-UpdaterHeader
 Write-Host '  This script backs up your existing AIRAC files, installs the newest'
-Write-Host '  package, and applies your EuroScope settings. Before continuing,'
-Write-FileLine '  set your paths and preferences in ' 'config.txt' '.'
+Write-Host '  package, and applies your EuroScope settings.'
+Write-Host ''
+Write-FileLine '  You can change your settings and credentials in ' 'config.txt' '.'
+Write-Host '  Changes take effect the next time you run the updater.'
 Write-Host ''
 Write-FileLine '  For further profile and plugin tweaks, also see ' 'custom-sample.ps1' '.'
 Write-FileLine '  Copy it to ' 'custom.ps1' ' beside run.bat and edit it to suit your setup.'

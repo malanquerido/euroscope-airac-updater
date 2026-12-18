@@ -50,10 +50,10 @@ try {
         elseif ($key -ne 'realname') { $line }
     }
     Set-Content -LiteralPath $config -Value $edited -Encoding UTF8
-    Invoke-Launcher @('Missing settings added','realname -','obscallsign -','vatsimcid -','startes -') @($welcomeWarning,'First-time setup','UNEXPECTED_SHELL')
+    Invoke-Launcher @('Missing settings added','realname -','obscallsign -','vatsimcid -','vatsimrating -','startes -') @($welcomeWarning,'First-time setup','UNEXPECTED_SHELL')
     Write-Host 'PASS launcher reports missing and invalid settings together'
 
-    $ready = (Get-Content -LiteralPath $config) -replace '^vatsimcid=.*','vatsimcid=1234567' -replace '^realname=.*','realname=Example Controller' -replace '^obscallsign=.*','obscallsign=AB_OBS' -replace '^startes=.*','startes=N'
+    $ready = (Get-Content -LiteralPath $config) -replace '^vatsimcid=.*','vatsimcid=1234567' -replace '^realname=.*','realname=Example Controller' -replace '^obscallsign=.*','obscallsign=AB_OBS' -replace '^vatsimrating=.*','vatsimrating=4' -replace '^startes=.*','startes=N'
     Set-Content -LiteralPath $config -Value $ready -Encoding UTF8
     $hash = (Get-FileHash -LiteralPath $config).Hash
     Set-Content (Join-Path $root 'input.txt') 'bad' -Encoding ASCII

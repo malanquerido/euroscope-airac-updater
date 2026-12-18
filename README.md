@@ -15,7 +15,7 @@ Install a fresh AeroNav package each AIRAC cycle without re-entering your VATSIM
 <details>
 <summary>Configuration errors · See what to correct</summary>
 
-![The updater restores realname and lists four settings to correct before restarting](docs/images/airac-config-errors.png)
+![The updater restores realname and lists five settings to correct before restarting](docs/images/airac-config-errors.png)
 
 </details>
 
@@ -23,8 +23,8 @@ Install a fresh AeroNav package each AIRAC cycle without re-entering your VATSIM
 
 1. Close EuroScope and make a separate backup of your EuroScope data. The updater replaces previous backups for the same package. Keep EuroScope closed until the update finishes.
 2. [Download the updater ZIP](https://github.com/malanquerido/euroscope-airac-updater/releases/latest/download/euroscope-airac-updater.zip). Extract all three files together into a writable folder outside your EuroScope data folder.
-3. Double-click `run.bat` once. When the updater creates `config.txt` beside it, close the window. Leave `update.ps1` unchanged.
-4. Open `config.txt` in a text editor. Check the paths below and set `vatsimcid` (numeric VATSIM ID), `realname` and `obscallsign` (e.g. `AB_OBS`). Check your rating. You can leave `vatsimpasswd` and `hoppiecode` blank. Keep the setting names and the equals signs.
+3. Double-click `run.bat`. The updater creates `config.txt` beside it. Press **Enter** to open it in Notepad or **Esc** to use your preferred editor. The updater closes either way. Leave `update.ps1` unchanged.
+4. Check the paths below and set `vatsimcid` (numeric VATSIM ID), `realname`, `obscallsign` (e.g. `AB_OBS`) and `vatsimrating`. Use a rating abbreviation or its EuroScope profile number (`S1=1`, `S2=2`, `S3=3`, `C1=4`, `C3=6`). For example, enter `vatsimrating=C3` or `vatsimrating=6`. Adjust other options as needed. Leave `vatsimpasswd` and `hoppiecode` blank to enter them manually in EuroScope and avoid storing them in plain text.
 5. Save the file and double-click `run.bat` again. If the updater lists configuration issues, correct them in `config.txt` and restart.
 
 | Setting | What to check |

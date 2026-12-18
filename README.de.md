@@ -15,7 +15,7 @@ Mit diesem PowerShell-Skript für Windows kannst du bei jedem AIRAC-Wechsel das 
 <details>
 <summary>Konfigurationsfehler · Hinweise zur Korrektur</summary>
 
-![Der Updater ergänzt realname und nennt vier Einstellungen, die vor dem Neustart zu korrigieren sind](docs/images/airac-config-errors.png)
+![Der Updater ergänzt realname und nennt fünf Einstellungen, die vor dem Neustart zu korrigieren sind](docs/images/airac-config-errors.png)
 
 </details>
 
@@ -23,8 +23,8 @@ Mit diesem PowerShell-Skript für Windows kannst du bei jedem AIRAC-Wechsel das 
 
 1. Schließe EuroScope und sichere deine EuroScope-Daten zusätzlich an einem separaten Ort. Der Updater ersetzt frühere Sicherungen desselben Pakets. Lass EuroScope geschlossen, bis das Update abgeschlossen ist.
 2. [Lade den Updater als ZIP herunter](https://github.com/malanquerido/euroscope-airac-updater/releases/latest/download/euroscope-airac-updater.zip). Entpacke alle drei Dateien zusammen in einen Ordner mit Schreibzugriff außerhalb deines EuroScope-Datenordners.
-3. Starte `run.bat` einmal per Doppelklick. Sobald der Updater daneben die Datei `config.txt` angelegt hat, schließe das Fenster. Lass `update.ps1` unverändert.
-4. Öffne `config.txt` im Editor. Prüfe die unten genannten Pfade und trage deine numerische VATSIM-ID (`vatsimcid`), deinen Namen (`realname`) und dein Observer-Rufzeichen (`obscallsign`, z. B. `AB_OBS`) ein. Prüfe dein Rating. Die Werte für `vatsimpasswd` und `hoppiecode` kannst du leer lassen. Behalte die Feldnamen und Gleichheitszeichen bei.
+3. Starte `run.bat` per Doppelklick. Der Updater legt daneben `config.txt` an. Drücke **Enter**, um die Datei im Windows-Editor zu öffnen, oder **Esc**, um sie selbst in einem anderen Editor zu öffnen. Der Updater schließt sich in beiden Fällen. Lass `update.ps1` unverändert.
+4. Prüfe die unten genannten Pfade und trage deine numerische VATSIM-ID (`vatsimcid`), deinen Namen (`realname`), dein Observer-Rufzeichen (`obscallsign`, z. B. `AB_OBS`) und dein Rating (`vatsimrating`) ein. Verwende das Kürzel oder die EuroScope-Profilnummer (`S1=1`, `S2=2`, `S3=3`, `C1=4`, `C3=6`), z. B. `vatsimrating=C3` oder `vatsimrating=6`. Passe die übrigen Optionen nach Bedarf an. Lass `vatsimpasswd` und `hoppiecode` leer, wenn du sie in EuroScope manuell eingeben und nicht im Klartext speichern möchtest.
 5. Speichere die Datei und starte `run.bat` erneut. Falls der Updater Probleme mit den Einstellungen meldet, korrigiere sie in `config.txt` und starte ihn noch einmal.
 
 | Einstellung | Bedeutung |

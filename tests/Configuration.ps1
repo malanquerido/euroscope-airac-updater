@@ -21,6 +21,7 @@ try {
     $init = $source.Substring($start, $source.IndexOf('# UPDATE THIS SCRIPT BEFORE') - $start)
     Set-Content -LiteralPath $check -Value ($defaults + $init + @'
 if ($config.vatsimpasswd -and $config.vatsimpasswd -ne 'private-test#x=y') { throw 'Password changed.' }
+if ($config.vatsimrating -ne '6') { throw 'Incorrect EuroScope rating.' }
 if ($config.autoupdate -ne 'N') { throw 'Opt-out lost.' }
 exit 0
 '@)
@@ -29,7 +30,7 @@ exit 0
     $template = Get-Content -LiteralPath $path
     Assert-Setup ($template -match '^autoupdate=Y') 'Self-update default missing.'
     $message = Invoke-Setup 43
-    foreach ($key in 'vatsimcid','realname','obscallsign') {
+    foreach ($key in 'vatsimcid','realname','obscallsign','vatsimrating') {
         Assert-Setup ($message -match $key) "Missing placeholder warning for $key."
     }
     Write-Host 'PASS first run and required placeholders'
@@ -42,6 +43,7 @@ exit 0
         'esappdir=' + $root
         'backupdir=' + (Join-Path $root 'New Backups')
         'vatsimcid=1234567'
+        'vatsimrating=c3'
         'obscallsign=AB_OBS'
         'realname=Example Controller'
         'futureOption=keep-me'
@@ -51,7 +53,7 @@ exit 0
     )
     Set-Content -LiteralPath $path -Value $valid -Encoding UTF8
     $message = Invoke-Setup 0
-    Assert-Setup ($message -match 'vatsimrating' -and $message -match 'usesubdirs') 'Added defaults not reported.'
+    Assert-Setup ($message -match 'defaultserver' -and $message -match 'usesubdirs') 'Added defaults not reported.'
     $merged = Get-Content -LiteralPath $path
     $keys = @($merged -match '^\w+=' -replace '=.*$','' -ne 'futureOption')
     $expectedKeys = @($template -match '^\w+=' -replace '=.*$','')
@@ -79,7 +81,7 @@ exit 0
         $message = Invoke-Setup 43
         Assert-Setup ($message -match "$option - enter Y or N") "Invalid $option was accepted."
     }
-    foreach ($key in 'vatsimcid','realname','obscallsign') {
+    foreach ($key in 'vatsimcid','realname','obscallsign','vatsimrating') {
         Set-Content -LiteralPath $path -Value ($merged -replace "^$key=.*", "$key=") -Encoding UTF8
         $message = Invoke-Setup 43
         Assert-Setup ($message -match "$key -") "Blank $key was accepted."
