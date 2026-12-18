@@ -1,0 +1,27 @@
+# Contributing to EuroScope AIRAC Updater
+
+Controllers and developers are welcome to report bugs, improve translations and propose features.
+
+## Reports and suggestions
+
+Search [existing issues](https://github.com/malanquerido/euroscope-airac-updater/issues) first. Reproduce bugs with the latest stable version if possible. Use the issue forms in English or German. Discuss substantial changes before writing code.
+
+Never upload config.txt, private scripts, backups or credentials. Redact passwords, VATSIM details, Hoppie codes and personal paths in screenshots and logs.
+
+## Development
+
+1. Fork the repository, clone your fork and create a focused branch such as fix/package-detection. Contributors work in their forks without write access to this repository.
+2. Use Windows PowerShell 5.1 and Git. Visual Studio Code with the PowerShell extension is optional.
+3. Keep development separate from your live installation. Set `autoupdate=N` in your development config.txt to protect local edits. Use isolated test folders and backups.
+4. Write code and comments in English. Use descriptive names, preserve existing preferences and handle errors with actionable messages. Avoid hardcoded user paths and new dependencies.
+5. Add regression tests where practical. From the repository root run the following command.
+
+```powershell
+.\tests\SelfUpdate.ps1
+```
+
+## Pull requests
+
+Open an English pull request from your fork against main. Explain what changed, how you tested it and any migration steps. Update both READMEs and the Unreleased section of the [changelog](CHANGELOG.md) when relevant.
+
+The owner, malanquerido, controls merges and releases. Leave version increments and tags to the maintainer. A merged change can ship in a later release.
