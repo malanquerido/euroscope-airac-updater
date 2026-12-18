@@ -11,7 +11,7 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions use 
 
 ### Fixed
 
-- Removed a repeated word and extra spacing in the welcome screen instructions.
+- Removed a repeated word and made filename highlighting consistent on the welcome screen.
 
 ### Changed
 
