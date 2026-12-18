@@ -26,6 +26,10 @@ Describe tests performed and any remaining manual checks.
 - [ ] Updated German documentation where applicable.
 - [ ] Updated CHANGELOG.md where applicable.
 
+## Before merge
+
+Keep this branch up to date with `main` and wait for the GitHub Actions `test` check to pass. The `release` job normally skips pull requests.
+
 ## Migration
 
 Describe any steps existing users need to take.
