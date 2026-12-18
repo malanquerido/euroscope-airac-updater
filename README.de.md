@@ -4,7 +4,7 @@
 
 Mit diesem PowerShell-Skript für Windows kannst du bei jedem AIRAC-Wechsel das komplette AeroNav-Paket frisch installieren, ohne deine VATSIM-Daten, dein Observer-Rufzeichen oder deinen Hoppie-Code erneut einzugeben. Das Skript sichert das bisherige Paket und wendet deine hinterlegten Einstellungen an. Weitere Anpassungen kannst du über eigene Dateien oder ein PowerShell-Skript übernehmen.
 
-![EuroScope AIRAC Updater bei der Eingabe eines ZIP-Dateinamens oder einer FIR (EDGG, EDMM, EDWW oder EXCXO)](docs/images/airac-prompt.png)
+![EuroScope AIRAC Updater bei der Eingabe eines ZIP-Dateinamens oder einer FIR (EDGG, EDMM, EDWW, EDXX oder EXCXO)](docs/images/airac-prompt.png)
 
 <details>
 <summary>Erster Start · config.txt einrichten</summary>
@@ -31,7 +31,7 @@ Mit diesem PowerShell-Skript für Windows kannst du bei jedem AIRAC-Wechsel das 
 
 Schließe EuroScope, starte `run.bat` und wähle eine der beiden Möglichkeiten.
 
-- Gib `EDGG`, `EDMM`, `EDWW` oder `EXCXO` ein, um ein Paket bei AeroNav zu suchen. Folge gegebenenfalls den Hinweisen in Microsoft Edge.
+- Gib `EDGG`, `EDMM`, `EDWW`, `EDXX` (FIS) oder `EXCXO` (vNAAATS) ein, um ein Paket bei AeroNav zu suchen. Folge gegebenenfalls den Hinweisen in Microsoft Edge.
 - Wenn du das Paket bereits bei [AeroNav](https://files.aero-nav.com/) heruntergeladen hast, lege die ZIP-Datei in `packagedir` ab und gib den ursprünglichen Dateinamen ein.
 
 Wiederhole diesen Schritt bei jedem AIRAC-Wechsel.

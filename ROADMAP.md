@@ -4,7 +4,7 @@ My goal is to make each AIRAC update easy to repeat while keeping personal EuroS
 
 ## Completed
 
-- **Package support.** The [PowerShell updater](README.md) supports the vatger packages **EDGG**, **EDMM** and **EDWW**, as well as **EXCXO**. Controllers can download a package through the updater or supply a local AeroNav ZIP.
+- **Package support.** The [PowerShell updater](README.md) supports the vatger packages **EDGG**, **EDMM**, **EDWW** and **EDXX** (FIS), as well as **EXCXO** (vNAAATS). Controllers can download a package through the updater or supply a local AeroNav ZIP.
 - **Guided setup.** The updater creates `config.txt`, validates settings before updating and offers to open the file in Notepad.
 - **Personal settings.** The script backs up the previous package, reapplies preferences from `config.txt` and runs optional customizations from `custom.ps1`.
 - **GitHub migration.** Windows tests and release packaging run through GitHub Actions. The updater checks [GitHub Releases](https://github.com/malanquerido/euroscope-airac-updater/releases) for new versions and verifies the ZIP’s SHA-256 digest. See the [changelog](CHANGELOG.md) for release history.

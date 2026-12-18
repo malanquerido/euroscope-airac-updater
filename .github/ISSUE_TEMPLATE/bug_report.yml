@@ -25,7 +25,7 @@ body:
     attributes:
       label: Affected FIR
       multiple: true
-      options: [EDGG, EDMM, EDWW, EXCXO, Other / Not applicable]
+      options: [EDGG, EDMM, EDWW, EDXX, EXCXO, Other / Not applicable]
     validations: {required: true}
   - type: input
     id: cycle

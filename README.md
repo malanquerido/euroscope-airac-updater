@@ -4,7 +4,7 @@
 
 Install a fresh AeroNav package each AIRAC cycle without re-entering your VATSIM details, observer callsign or Hoppie code. This Windows PowerShell script backs up the previous package and reapplies the settings you configure. To keep other changes, define them in your own files or PowerShell script.
 
-![EuroScope AIRAC Updater asking for a ZIP filename or FIR (EDGG, EDMM, EDWW or EXCXO)](docs/images/airac-prompt.png)
+![EuroScope AIRAC Updater asking for a ZIP filename or FIR (EDGG, EDMM, EDWW, EDXX or EXCXO)](docs/images/airac-prompt.png)
 
 <details>
 <summary>First run · Set up config.txt</summary>
@@ -31,7 +31,7 @@ Install a fresh AeroNav package each AIRAC cycle without re-entering your VATSIM
 
 With EuroScope closed, run `run.bat` and enter one of the following at the prompt.
 
-- Enter `EDGG`, `EDMM`, `EDWW` or `EXCXO` to look for a package on AeroNav. Follow any prompts in Microsoft Edge.
+- Enter `EDGG`, `EDMM`, `EDWW`, `EDXX` (FIS) or `EXCXO` (vNAAATS) to look for a package on AeroNav. Follow any prompts in Microsoft Edge.
 - If you already downloaded a package from [AeroNav](https://files.aero-nav.com/), put the ZIP in `packagedir` and enter its original filename.
 
 Repeat this step each cycle.

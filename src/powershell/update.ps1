@@ -118,6 +118,14 @@ if (-not $origRoot) {
 }
 
 # HELPER FUNCTIONS TO FIND AND DOWNLOAD THE LATEST PACKAGE IN TABLE ON AERONAV WEBSITE
+function Get-AeroNavLabel($Fir) {
+    switch ($Fir) {
+        'EXCXO' { 'EXCXO-vNAAATS' }
+        'EDXX'  { 'FIS' }
+        default { 'Full-Package' }
+    }
+}
+
 function Select-AeroNavPackage($Fir, $LabelPattern, $Rows, $RowType, $TextType) {
     $pattern = "^ES\s+$Fir\s+$LabelPattern\s+(?<cycle>\d{4})\s*/\s*(?<revision>\d{1,2})\s+(?<version>\d{1,4})\s+(?<released>\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})(?:\s|$)"
     $packages = foreach ($row in $Rows) {
@@ -174,7 +182,7 @@ function Get-ManualAeroNavArchive($Fir, $PackageDirectory, $PageUri, $Label, $Mi
     if ([Console]::IsInputRedirected) { throw 'Microsoft Edge was not found. Download the package manually and enter its ZIP filename.' }
 
     $before = Get-AeroNavZipSnapshot $PackageDirectory
-    Write-HostClean "Microsoft Edge was not found. In your browser, open $PageUri and download the latest $Fir full-package ZIP into $PackageDirectory.`nPress any key once the ZIP is saved." -ForegroundColor Yellow
+    Write-HostClean "Microsoft Edge was not found. In your browser, open $PageUri and download the latest $Fir $Label ZIP into $PackageDirectory.`nPress any key once the ZIP is saved." -ForegroundColor Yellow
     [void][Console]::ReadKey($true)
 
     $labelPattern = $Label -replace '-', '[-_ ]'
@@ -183,7 +191,7 @@ function Get-ManualAeroNavArchive($Fir, $PackageDirectory, $PageUri, $Label, $Mi
     $packages = @(Find-AeroNavZip $PackageDirectory $pattern $before | Where-Object {
         $_.Name -match $pattern -and [int]$Matches.airac.Substring(0, 4) -ge $MinimumCycle
     })
-    if ($packages.Count -eq 0) { throw "No new, compatible $Fir full-package ZIP was found in $PackageDirectory. Check that the download finished and was saved there." }
+    if ($packages.Count -eq 0) { throw "No new, compatible $Fir $Label ZIP was found in $PackageDirectory. Check that the download finished and was saved there." }
     if ($packages.Count -gt 1) { throw "More than one new $Fir ZIP was found. Start over and enter the filename you want to use." }
 
     $package = $packages[0]
@@ -201,7 +209,7 @@ function Get-AeroNavArchive {
     if (-not (Test-Path -LiteralPath $PackageDirectory -PathType Container)) { throw 'The package directory must be a folder.' }
     $page = if ($Fir -eq 'EXCXO') { 'EXCXO' } else { 'EDXX' }
     $pageUri = "https://files.aero-nav.com/$page"
-    $label = if ($Fir -eq 'EXCXO') { 'EXCXO-Install' } else { 'Full-Package' }
+    $label = Get-AeroNavLabel $Fir
     $labelPattern = $label -replace '-', '[-_ ]'
     $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
     if (-not (Test-Path -LiteralPath $edge -PathType Leaf)) { $edge = "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe" }
@@ -226,7 +234,7 @@ function Get-AeroNavArchive {
     $oldWindows = @($root.FindAll($children, $edgeWindow) | ForEach-Object { $_.Current.NativeWindowHandle })
     Start-Process -FilePath $edge -ArgumentList '--new-window', $pageUri -WindowStyle Normal -ErrorAction Stop
 
-    Write-HostClean "Checking AeroNav for the latest $Fir full package ..."
+    Write-HostClean "Checking AeroNav for the latest $Fir $label package ..."
     $deadline = [datetime]::UtcNow.AddMinutes(5)
     $newWindowDeadline = [datetime]::UtcNow.AddSeconds(5)
     $openedWindow = $null
@@ -667,11 +675,11 @@ Write-Host ''
 Write-UpdaterWarning 'EuroScope MUST NOT be started before the update is completed.'
 Write-Host ''
 Write-UpdaterDivider
-$packagename = Read-Host -Prompt "Enter a ZIP filename or a FIR to update (EDGG, EDMM, EDWW, EXCXO).`n> "
+$packagename = Read-Host -Prompt "Enter a ZIP filename or a FIR to update (EDGG, EDMM, EDWW, EDXX, EXCXO).`n> "
 $packagename = "$packagename".Trim()
 
 # ACQUIRE THE PACKAGE BEFORE MODIFYING THE EUROSCOPE INSTALLATION
-if (@('EDGG', 'EDMM', 'EDWW', 'EXCXO') -contains $packagename) {
+if (@('EDGG', 'EDMM', 'EDWW', 'EDXX', 'EXCXO') -contains $packagename) {
     try {
         $packagename = Get-AeroNavArchive $packagename.ToUpperInvariant() $packagedir $compatibleairac
     } catch {
@@ -742,26 +750,15 @@ Expand-Archive -LiteralPath $packagefile -DestinationPath $esdocsdir -Force -Err
 # RENAME PROFILE FILES TO MATCH FIR PREFIX, IF NO SUBDIRECTORIES ARE USED
 if ($usesubdirs -ne "Y") {
 	Write-HostClean "Renaming profile files (if applicable) ..."; Start-Sleep -Seconds 1
-	if ($packagename.contains("EDGG")) {} # FOR PACKAGES ARE ALREADY IN CORRECT FORMAT
-	if ($packagename.contains("BIRD")) { # FOR BIRD PACKAGE
-		Rename-Item -Path "$esdocsdir\BIRD_TopSky.prf" -NewName "BIRD FIR - OCA.prf"
-	}
-	if ($packagename.contains("EDMM")) { # FOR EDMM PACKAGE
-		Rename-Item -Path "$esdocsdir\iCAS2.prf" -NewName "EDMM FIR - Muenchen iCAS2.prf"
-		Rename-Item -Path "$esdocsdir\TWR_PHX_DAY.prf" -NewName "EDMM FIR - TWR PHX Day.prf"
-		Rename-Item -Path "$esdocsdir\TWR_PHX_NIGHT.prf" -NewName "EDMM FIR - TWR PHX Night.prf"
-	}
-	if ($packagename.contains("EDWW")) {} # EDWW PACKAGES ARE ALREADY IN CORRECT FORMAT
-	if ($packagename.contains("EDXX")) { # FOR EDXX PACKAGE
-		Rename-Item -Path "$esdocsdir\FIS.prf" -NewName "EDXX FIS.prf"
-	}
-	if ($packagename.contains("EXCXO")) { # FOR EXCXO PACKAGE
-		Rename-Item -Path "$esdocsdir\OCA vNAATTS Beta.prf" -NewName "EXCXO FSS - OCA.prf"
-	}
-	if ($packagename.contains("LPPO")) { # FOR LPPO PACKAGE
-		Rename-Item -Path "$esdocsdir\LPPO.prf" -NewName "LPPO FIR.prf"
-		Rename-Item -Path "$esdocsdir\LPPO_TS.prf" -NewName "LPPO FIR - OCA.prf"
-	}
+    switch ($packagefir) {
+        'EDMM' {
+            Rename-Item -LiteralPath "$esdocsdir\iCAS2.prf" -NewName "EDMM FIR - Muenchen iCAS2.prf"
+            Rename-Item -LiteralPath "$esdocsdir\TWR_PHX_DAY.prf" -NewName "EDMM FIR - TWR PHX Day.prf"
+            Rename-Item -LiteralPath "$esdocsdir\TWR_PHX_NIGHT.prf" -NewName "EDMM FIR - TWR PHX Night.prf"
+        }
+        'EDXX'  { Rename-Item -LiteralPath "$esdocsdir\FIS.prf" -NewName "EDXX FIS.prf" }
+        'EXCXO' { Rename-Item -LiteralPath "$esdocsdir\OCA vNAATTS.prf" -NewName "EXCXO FSS - OCA.prf" }
+    }
 }
 
 # CHANGE PROFILES: OBSERVER CALLSIGN
@@ -769,25 +766,20 @@ Write-HostClean "Setting observer callsign ..."
 Get-ChildItem "$esdocsdir\$packagefir\Settings" -Include *Profil*.txt -Recurse | ForEach-Object { (Get-Content $_) -Replace 'PROFILE:.+_OBS:',"PROFILE:${obscallsign}:" | Set-Content $_ }
 
 # CHANGE PROFILES: SET VATSIM CREDENTIALS
-if ($usesubdirs -eq "Y") {
-	Write-HostClean "Setting VCCS settings ..."
-	Get-ChildItem "$esdocsdir" -Filter *.prf | ForEach-Object { (Get-Content $_.FullName).Replace("TeamSpeakVccs`tTs3NickName`tYOUR ID", "TeamSpeakVccs`tTs3NickName`t$vatsimcid") | Set-Content $_.FullName }
-	Write-HostClean "Preparing LastSession data (VATSIM credentials, etc.) ..."; Start-Sleep -Seconds 1
-	Get-ChildItem "$esdocsdir" -Filter *.prf | ForEach-Object { (Get-Content $_.FullName) ` | Where-Object { $_ -notmatch "LastSession\t(callsign|realname|certificate|password|rating|server|tovatsim)" } ` | Set-Content $_.FullName }
-	Write-HostClean "Setting LastSession data (VATSIM credentials, etc.) ..."; Start-Sleep -Seconds 1
-	Get-ChildItem "$esdocsdir" -Filter *.prf | ForEach-Object { Add-Content $_.Fullname -value "`nLastSession`tcallsign`t$obscallsign`nLastSession`trealname`t$realname`nLastSession`tcertificate`t$vatsimcid`nLastSession`tpassword`t$vatsimpasswd`nLastSession`trating`t$vatsimrating`nLastSession`tserver`t$defaultserver`nLastSession`ttovatsim`t1" }
-} else {
-	Write-HostClean "Setting VCCS settings ..."
-	Get-ChildItem "$esdocsdir" -Filter ($packagefir + "*.prf") | ForEach-Object { (Get-Content $_.FullName).Replace("TeamSpeakVccs`tTs3NickName`tYOUR ID", "TeamSpeakVccs`tTs3NickName`t$vatsimcid") | Set-Content $_.FullName }
-	Write-HostClean "Preparing LastSession data (VATSIM credentials, etc.) ..."; Start-Sleep -Seconds 1
-	Get-ChildItem "$esdocsdir" -Filter ($packagefir + "*.prf") | ForEach-Object { (Get-Content $_.FullName) ` | Where-Object { $_ -notmatch "LastSession\t(callsign|realname|certificate|password|rating|server|tovatsim)" } ` | Set-Content $_.FullName }
-	Write-HostClean "Setting LastSession data (VATSIM credentials, etc.) ..."; Start-Sleep -Seconds 1
-	Get-ChildItem "$esdocsdir" -Filter ($packagefir + "*.prf") | ForEach-Object { Add-Content $_.Fullname -value "`nLastSession`tcallsign`t$obscallsign`nLastSession`trealname`t$realname`nLastSession`tcertificate`t$vatsimcid`nLastSession`tpassword`t$vatsimpasswd`nLastSession`trating`t$vatsimrating`nLastSession`tserver`t$defaultserver`nLastSession`ttovatsim`t1" }
+Write-HostClean "Setting VCCS and LastSession data ..."
+$profileFilter = if ($usesubdirs -eq 'Y') { '*.prf' } else { "$packagefir*.prf" }
+$profiles = Get-ChildItem -LiteralPath $esdocsdir -Filter $profileFilter -File
+foreach ($file in $profiles) {
+    $lines = Get-Content -LiteralPath $file.FullName | Where-Object { $_ -notmatch '^LastSession\t(callsign|realname|certificate|password|rating|server|tovatsim)\t' }
+    $lines | ForEach-Object { $_.Replace("TeamSpeakVccs`tTs3NickName`tYOUR ID", "TeamSpeakVccs`tTs3NickName`t$vatsimcid") } | Set-Content -LiteralPath $file.FullName
+    Add-Content -LiteralPath $file.FullName -Value "`nLastSession`tcallsign`t$obscallsign`nLastSession`trealname`t$realname`nLastSession`tcertificate`t$vatsimcid`nLastSession`tpassword`t$vatsimpasswd`nLastSession`trating`t$vatsimrating`nLastSession`tserver`t$defaultserver`nLastSession`ttovatsim`t1"
 }
 
-# CHANGE TOPSKY HOPPIE CODE: SET HOPPIE CODE
+# EDMM ships templates. Leave them intact and write only the active file.
 Write-HostClean "Setting HOPPIE code ..."
-Get-ChildItem "$esdocsdir\$packagefir\Plugins\" TopSkyCPDLChoppieCode.txt -Recurse | ForEach-Object { $hoppiecode | Set-Content $_.FullName }
+Get-ChildItem -LiteralPath "$esdocsdir\$packagefir\Plugins" -File -Recurse |
+    Where-Object { $_.Name -eq 'TopSkyCPDLChoppieCode.txt' -or ($hoppiecode -and $_.Name -eq 'TopSkyCPDLChoppieCode.template.txt') } |
+    ForEach-Object { $hoppiecode | Set-Content -LiteralPath (Join-Path $_.DirectoryName 'TopSkyCPDLChoppieCode.txt') }
 
 # TO BE IMPLEMENTED IN FUTURE: AUTO-ADD SECOND SWEATBOX SERVER TO ipaddr.txt
 # sweatbox-2.vatsim.net Sweatbox2 in ipaddr.txt
@@ -795,10 +787,7 @@ Get-ChildItem "$esdocsdir\$packagefir\Plugins\" TopSkyCPDLChoppieCode.txt -Recur
 # ADD ATISTYPE TO ATISMAKER URL TO EDGG PACKAGE
 if ($packagefir -eq 'EDGG') {
     # Only update active profiles and settings. The data folder can contain backups.
-    $atisFiles = @(
-        Get-ChildItem -LiteralPath $esdocsdir -Filter 'EDGG*.prf' -File
-        Get-ChildItem -LiteralPath "$esdocsdir\EDGG\Settings" -Filter '*General.txt' -File -Recurse | Where-Object { $_.Name -match '(^|_)General\.txt$' }
-    )
+    $atisFiles = @($profiles) + @(Get-ChildItem -LiteralPath "$esdocsdir\EDGG\Settings" -Filter 'General.txt' -File -Recurse)
     foreach ($file in $atisFiles) {
         if (!(Select-String -LiteralPath $file.FullName -SimpleMatch '&depfreq=' -Quiet)) { continue }
         (Get-Content -LiteralPath $file.FullName) -replace '(?:&atistype=[^&\s]*)*&depfreq=', '&atistype=&depfreq=' |

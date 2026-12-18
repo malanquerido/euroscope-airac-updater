@@ -8,26 +8,33 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions use 
 
 ### Added
 
-- First launch creates `config.txt` beside `run.bat`. Press Enter to open it in Notepad or Esc to edit manually. Save and restart the updater.
-- Setup lists configuration problems together before checking for updates or installing a package. Missing entries are inserted in template order while preserving existing preferences and comments.
-- All three startup screens show the active configuration path. Both READMEs include screenshots and a reference for all 18 settings.
+- First-run setup with a Notepad shortcut and a list of configuration issues.
+- Automatic selection of the EDXX FIS package.
+- Startup screenshots and a settings reference in both READMEs.
 
 ### Changed
 
-- Enter a controller rating as S1, S2, S3, C1 or C3, or use the corresponding EuroScope number (1, 2, 3, 4 or 6). Profiles receive a numeric value.
-- New configurations leave the password and Hoppie code blank. Both are optional and stored in plain text if supplied.
-- Windows CI reports configuration, launcher and self-update results separately. Release tags run the same checks before publication.
+- Accept S1, S2, S3, C1 and C3 or their numeric equivalents (1, 2, 3, 4 and 6).
+- Leave the optional password and Hoppie code blank by default.
+- Use one profile update routine for both folder layouts.
+- Run separate Windows checks and test AeroNav selection for all five FIRs.
 
 ### Fixed
 
-- Apply the ATISMaker fix to current and older EDGG profile and settings filenames without modifying backups.
-- Reject unreadable or empty ZIP archives before backup and keep the package ZIP if installation reports errors.
-- Stop before removing installed files when a backup fails or the backup and package paths overlap.
-- Use the validated configuration consistently, including the default for `usesubdirs`.
+- Select EXCXO vNAAATS and update its profile in shared folders.
+- Create active EDMM Hoppie files without overwriting templates.
+- Update EDGG ATISMaker URLs without touching backups.
+- Restore missing settings and respect the default for `usesubdirs`.
+- Stop if paths overlap, a backup fails or the ZIP is empty or unreadable.
+- Keep the package ZIP if installation reports errors.
+
+### Removed
+
+- Special profile renaming for BIRD and LPPO.
 
 ### Migration
 
-Keep `config.txt` and `custom.ps1`. Check your CID, real name, observer callsign and rating. Replace rating `0` or unused `5` with your actual rating. Clear old `PASSWORD` and `YOUR-HOPPIE-CODE` placeholders or replace them with your own values.
+Keep `config.txt` and `custom.ps1`. Check your CID, name, observer callsign and rating. Replace ratings `0` or `5` and clear or replace `PASSWORD` and `YOUR-HOPPIE-CODE`. Credentials are stored in plain text.
 
 ## [v20261218-47] - 2026-12-18
 

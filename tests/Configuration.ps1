@@ -144,3 +144,20 @@ exit 0
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force
 }
+
+# Feed AeroNav table rows to the real selector without launching Edge.
+if ($env:OS -eq 'Windows_NT') { Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes }
+else { Add-Type 'namespace Windows.Automation { public enum TreeScope { Children, Descendants } }' }
+$start = $source.IndexOf('function Get-AeroNavLabel')
+. ([scriptblock]::Create($source.Substring($start, $source.IndexOf('function Close-AeroNavWindow') - $start)))
+$rows = foreach ($name in 'EXCXO EXCXO-Install','EXCXO EXCXO-vNAAATS','EDXX FIS','EDGG Full_Package','EDMM Full-Package','EDWW Full-Package-Update','EDWW Full-Package') {
+    $row = [pscustomobject]@{ Current = @{ Name = "ES $name 2612 / 01 4 2026-11-30 09:43:59" } }
+    $row | Add-Member ScriptMethod FindAll { return $this }
+    $row
+}
+foreach ($fir in 'EDGG','EDMM','EDWW','EDXX','EXCXO') {
+    $pattern = (Get-AeroNavLabel $fir) -replace '-', '[-_ ]'
+    $selected = Select-AeroNavPackage $fir $pattern $rows $null $null
+    Assert-Setup ($selected -and $selected.Element.Current.Name -notmatch 'Install|Update') "Wrong AeroNav package for $fir."
+}
+Write-Host 'PASS AeroNav package selection for all five FIRs'

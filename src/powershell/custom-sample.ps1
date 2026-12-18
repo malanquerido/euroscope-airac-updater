@@ -212,9 +212,6 @@ if ($packagename.contains("EDGG")) {
 	Add-EuroScopePluginEntry -ProfilePath "$esdocsdir\EDGG FIR - TWR PHX Day.prf"   -PluginDllPath "C:\Program Files (x86)\vStrips\vStripsESP.dll"
     Add-EuroScopePluginEntry -ProfilePath "$esdocsdir\EDGG FIR - TWR PHX Night.prf" -PluginDllPath "C:\Program Files (x86)\vStrips\vStripsESP.dll"
 }
-if ($packagename.contains("EXCXO")) {
-    Add-EuroScopePluginEntry -ProfilePath "$esdocsdir\OCA vNAATTS Beta.prf" -PluginDllPath "$esdocsdir\EXCXO\Plugins\vNAAATS V2\VatsimNAAATS.dll"
-}
 
 # CHANGE SYMBOLOGY: CHANGE AIRPORT NAME COLOR AND SIZE
 if ($packagename.contains("EDXX")) { # FOR EDXX PACKAGE
