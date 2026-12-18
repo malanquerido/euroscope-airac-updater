@@ -9,14 +9,14 @@ function Invoke-Launcher([string[]]$Expected, [string[]]$Forbidden) {
     $outFile = Join-Path $root 'stdout.txt'
     $errFile = Join-Path $root 'stderr.txt'
     # A short invalid filename stops the last run before package acquisition.
-    $process = Start-Process -FilePath $env:ComSpec -ArgumentList '/d /c run.bat' -WorkingDirectory $folder -PassThru -NoNewWindow -RedirectStandardInput (Join-Path $root 'input.txt') -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+    $process = Start-Process -FilePath $env:ComSpec -ArgumentList '/d /c run.bat' -WorkingDirectory $folder -PassThru -NoNewWindow -RedirectStandardInput (Join-Path $root "input.txt") -RedirectStandardOutput $outFile -RedirectStandardError $errFile
     if (!$process.WaitForExit(30000)) {
         taskkill.exe /PID $process.Id /T /F | Out-Null
         throw 'Launcher timed out.'
     }
     $process.WaitForExit()
     $output = [IO.File]::ReadAllText($outFile)
-    if ((Get-Item -LiteralPath $errFile).Length) { throw 'Launcher wrote to stderr.' }
+    if ((Get-Item -LiteralPath $errFile).Length) { throw ([IO.File]::ReadAllText($errFile)) }
     foreach ($text in $Expected) {
         if (!$output.Contains($text)) { throw "Missing launcher message: $text" }
     }
@@ -30,7 +30,7 @@ try {
     foreach ($file in 'update.ps1','run.bat') {
         Copy-Item (Join-Path $PSScriptRoot "../src/powershell/$file") $folder
     }
-    Set-Content (Join-Path $root 'input.txt') 'bad' -Encoding ASCII
+    [IO.File]::WriteAllText((Join-Path $root 'input.txt'), '')
     $prompt = 'Enter a ZIP filename or a FIR'
     Invoke-Launcher @('First-time setup','config.txt','run.bat') @($prompt,'Check config.txt')
     if (!(Test-Path -LiteralPath $config -PathType Leaf)) { throw 'Missing config beside run.bat.' }
@@ -53,6 +53,7 @@ try {
     $ready = (Get-Content -LiteralPath $config) -replace '^vatsimcid=.*','vatsimcid=1234567' -replace '^realname=.*','realname=Example Controller' -replace '^obscallsign=.*','obscallsign=AB_OBS' -replace '^startes=.*','startes=N'
     Set-Content -LiteralPath $config -Value $ready -Encoding UTF8
     $hash = (Get-FileHash -LiteralPath $config).Hash
+    Set-Content (Join-Path $root 'input.txt') 'bad' -Encoding ASCII
     Invoke-Launcher @($prompt,'EDGG, EDMM, EDWW, EXCXO',"Your input 'bad' was invalid") @('First-time setup','Check config.txt')
     if ((Get-FileHash -LiteralPath $config).Hash -ne $hash) { throw 'Valid configuration changed.' }
     Write-Host 'PASS launcher accepts corrected settings and reaches FIR prompt'
