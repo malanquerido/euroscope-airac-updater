@@ -39,4 +39,8 @@ Ab `v20261218-47` sucht der Updater bei aktivierter Updatefunktion auf [GitHub](
 - **Dateien** — Setze `usecustomfiles=Y` und lege deine Dateien unter `customfilesdir` in derselben Ordnerstruktur wie im Paket ab. Sie überschreiben beim Update die entsprechenden Dateien.
 - **PowerShell** — In `custom-sample.ps1` findest du Beispiele zur Monitorauswahl, zu Listenpositionen und zu Plugin-Einträgen für vStrips oder RDF für TrackAudio. Übernimm nur den gewünschten Code in eine Datei namens `custom.ps1` neben `run.bat`. Der Updater führt diese Datei automatisch aus. Einige Beispiele sind bereits aktiv. Bei einem Update des Skripts kann die Beispieldatei ersetzt werden.
 
-Prüfe die Skripte vor der Verwendung. Bei Problemen kannst du den Paketnamen und die Fehlermeldung ohne persönliche Daten im [Forum von VATSIM Germany](https://board.vatsim-germany.org/threads/tool-powershell-script-fuer-airac-update-mit-erhaltung-eigener-einstellungen.69729/) posten.
+Prüfe die Skripte vor der Verwendung. Bei Problemen kannst du den Paketnamen und die Fehlermeldung ohne persönliche Daten im [Forum von vatger](https://board.vatsim-germany.org/threads/tool-powershell-script-fuer-airac-update-mit-erhaltung-eigener-einstellungen.69729/) posten.
+
+## Projektlinks
+
+[Änderungen](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Mitwirken](CONTRIBUTING.md) · [Fehler und Vorschläge](https://github.com/malanquerido/euroscope-airac-updater/issues)

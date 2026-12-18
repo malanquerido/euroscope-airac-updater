@@ -1,0 +1,46 @@
+# Changelog
+
+Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions use the release date and a sequential revision (vYYYYMMDD-N).
+
+## [Unreleased]
+
+### Added
+
+- Development guidelines, a roadmap, issue forms and a pull request template.
+
+### Changed
+
+- Exclude local backups/ directories from version control.
+- Run CI on pull requests and main pushes. Run release tests and publishing separately on version tags.
+- Restrict automated publishing to owner-triggered release tags on commits from main.
+
+## [v20261218-47] - 2026-12-18
+
+First public GitHub release.
+
+### Added
+
+- GitHub Releases integration with SHA-256 verification.
+- Automated Windows PowerShell tests and release packaging.
+- English and German documentation.
+
+### Changed
+
+- Enable automatic script updates for new installations while preserving existing preferences.
+- Compare version numbers numerically to prevent downgrades.
+- Organize source files under src/powershell.
+
+### Removed
+
+- Dependency on the legacy version file and download server for future self-updates.
+
+### Migration
+
+Install the release ZIP manually or use the transitional update if available on the previous server. Keep config.txt and custom.ps1.
+
+## Earlier versions
+
+The last known version before the GitHub migration was v20261205-46. See the [original forum discussion](https://board.vatsim-germany.org/threads/tool-powershell-script-fuer-airac-update-mit-erhaltung-eigener-einstellungen.69729/) for background.
+
+[Unreleased]: https://github.com/malanquerido/euroscope-airac-updater/compare/v20261218-47...HEAD
+[v20261218-47]: https://github.com/malanquerido/euroscope-airac-updater/releases/tag/v20261218-47

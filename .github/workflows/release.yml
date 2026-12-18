@@ -1,8 +1,6 @@
-name: Test and release
+name: Release
 on:
-  pull_request:
   push:
-    branches: [main]
     tags: ['v*']
 
 permissions:
@@ -10,9 +8,10 @@ permissions:
 
 jobs:
   test:
+    name: Windows PowerShell Tests
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Test with Windows PowerShell
@@ -23,15 +22,26 @@ jobs:
           exit 0
 
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    name: Build and Publish
+    if: >-
+      github.repository == 'malanquerido/euroscope-airac-updater' &&
+      github.event_name == 'push' && github.event.created && !github.event.deleted &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      github.actor == 'malanquerido' && github.triggering_actor == 'malanquerido'
     needs: test
     runs-on: windows-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Verify that the tagged commit belongs to main
+        shell: pwsh
+        run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          if ($LASTEXITCODE -ne 0) { throw 'Release commit must be on main.' }
       - name: Build and verify the release archive
         shell: pwsh
         run: ./Build-Release.ps1 -Tag $env:GITHUB_REF_NAME
