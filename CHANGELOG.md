@@ -4,20 +4,37 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions use 
 
 ## [Unreleased]
 
+## [v20261218-48] - 2026-12-18
+
 ### Added
 
-- Development guidelines, a roadmap, issue forms and a pull request template.
-- Screenshot of the FIR prompt in both READMEs.
-
-### Fixed
-
-- Removed a repeated word and made filename highlighting consistent on the welcome screen.
+- First-run setup with a Notepad shortcut and a list of configuration issues.
+- Automatic selection of the EDXX FIS package.
+- Startup screenshots and a settings reference in both READMEs.
 
 ### Changed
 
-- Exclude local backups/ directories from version control.
-- Run CI on pull requests and main pushes. Run release tests and publishing separately on version tags.
-- Restrict automated publishing to owner-triggered release tags on commits from main.
+- Accept S1, S2, S3, C1 and C3 or their numeric equivalents (1, 2, 3, 4 and 6).
+- Leave the optional password and Hoppie code blank by default.
+- Use one profile update routine for both folder layouts.
+- Run separate Windows checks and test AeroNav selection for all five FIRs.
+
+### Fixed
+
+- Select EXCXO vNAAATS and update its profile in shared folders.
+- Create active EDMM Hoppie files without overwriting templates.
+- Update EDGG ATISMaker URLs without touching backups.
+- Restore missing settings and respect the default for `usesubdirs`.
+- Stop if paths overlap, a backup fails or the ZIP is empty or unreadable.
+- Keep the package ZIP if installation reports errors.
+
+### Removed
+
+- Special profile renaming for BIRD and LPPO.
+
+### Migration
+
+Keep `config.txt` and `custom.ps1`. Check your CID, name, observer callsign and rating. Replace ratings `0` or `5` and clear or replace `PASSWORD` and `YOUR-HOPPIE-CODE`. Credentials are stored in plain text.
 
 ## [v20261218-47] - 2026-12-18
 
@@ -47,5 +64,6 @@ Install the release ZIP manually or use the transitional update if available on 
 
 The last known version before the GitHub migration was v20261205-46. See the [original forum discussion](https://board.vatsim-germany.org/threads/tool-powershell-script-fuer-airac-update-mit-erhaltung-eigener-einstellungen.69729/) for background.
 
-[Unreleased]: https://github.com/malanquerido/euroscope-airac-updater/compare/v20261218-47...HEAD
+[Unreleased]: https://github.com/malanquerido/euroscope-airac-updater/compare/v20261218-48...HEAD
+[v20261218-48]: https://github.com/malanquerido/euroscope-airac-updater/releases/tag/v20261218-48
 [v20261218-47]: https://github.com/malanquerido/euroscope-airac-updater/releases/tag/v20261218-47

@@ -6,10 +6,10 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Never share your VATSIM password, Hoppie code or config.txt.** Redact screenshots and logs before posting.
+        **Never share your VATSIM password, Hoppie code or config.txt.** Hide personal paths and credentials in screenshots and logs before posting.
   - type: input
     id: updater
-    attributes: {label: Updater version, placeholder: v20261218-47}
+    attributes: {label: Updater version, placeholder: v20261218-48}
     validations: {required: true}
   - type: dropdown
     id: windows
@@ -25,7 +25,7 @@ body:
     attributes:
       label: Affected FIR
       multiple: true
-      options: [EDGG, EDMM, EDWW, EXCXO, Other / Not applicable]
+      options: [EDGG, EDMM, EDWW, EDXX, EXCXO, Other / Not applicable]
     validations: {required: true}
   - type: input
     id: cycle
@@ -34,7 +34,7 @@ body:
     id: method
     attributes:
       label: Package installation method
-      options: [Automatic download via AeroNav, Manual ZIP installation, Not applicable]
+      options: [Automatic download via AeroNav, Manual ZIP installation, Setup or configuration before FIR selection, Not applicable]
     validations: {required: true}
   - type: textarea
     id: problem

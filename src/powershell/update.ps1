@@ -1,30 +1,40 @@
 param([string]$origRoot)
 
 # SET VALUES FOR INITIAL RUN
-# ATTENTION: AFTER INITIAL RUN, CHANGE SETTINGS IN config.txt OR DELETE config.txt FOR AUTOMATIC CREATION FROM FOLLOWING VALUES
+# Edit config.txt beside run.bat. This template also supplies missing settings during upgrades.
 $defaultConfig = @"
 # SET VARIABLES
-packagedir=$($env:USERPROFILE)\Downloads					# DIRECTORY WHERE DOWNLOADED PACKAGES ARE SAVED
-esdocsdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope				# EUROSCOPE DOCUMENTS DIRECTORY
-esappdir=$(${env:PROGRAMFILES(X86)})\EuroScope					# EUROSCOPE APPLICATION DIRECTORY
-backupdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Backups		# DESTINATION FOR BACKUPS OF PREVIOUS FILES
-customfilesdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Custom		# SOURCE FOR CUSTOM FILES (OPTIONAL)
-frsscturl=									# URL TO FRS_SCT.zip (OPTIONAL)
-vatsimcid=VATSIM-ID								# YOUR VATSIM ID
-vatsimpasswd=PASSWORD								# YOUR VATSIM PASSWORD
-vatsimrating=1									# YOUR VATSIM CONTROLLER RATING (1 = S1, 2 = S2, 3 = S3, 4 = C1)
-defaultserver=AUTOMATIC								# DEFAULT VATSIM SERVER
-obscallsign=XX_OBS								# YOUR OBSERVER CALLSIGN
-realname=YOUR-NAME								# YOUR REAL NAME
-hoppiecode=YOUR-HOPPIE-CODE							# YOUR HOPPIE CODE
+packagedir=$($env:USERPROFILE)\Downloads	# Folder for downloaded ZIP packages
+esdocsdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope	# EuroScope data folder
+esappdir=$(${env:PROGRAMFILES(X86)})\EuroScope	# Folder containing EuroScope.exe
+backupdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Backups	# Full backup path, different from esdocsdir
+customfilesdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Custom	# Source folder when usecustomfiles=Y
+frsscturl=	# Optional URL for FRS_SCT.zip
+vatsimcid=0000000	# Required numeric VATSIM ID
+vatsimpasswd=	# Optional password, stored in plain text
+vatsimrating=0	# Required rating or number (S1=1, S2=2, S3=3, C1=4, C3=6)
+defaultserver=AUTOMATIC	# VATSIM server name or AUTOMATIC
+obscallsign=XX_OBS	# Required observer callsign ending in _OBS
+realname=YourName	# Required real name
+hoppiecode=	# Optional Hoppie code, stored in plain text
 
 # SET SCRIPT OPTIONS
-autoupdate=Y									# AUTOMATICALLY UPDATE THIS SCRIPT (Y = Yes, N = No)
-usesubdirs=Y									# USE SUBDIRECTORIES FOR PACKAGES (Y = Yes, N = No)
-usecustomfiles=N								# USE/COPY CUSTOM FILES (Y = Yes, N = No)
-delpackage=N									# DELETE ZIP-PACKAGE AFTER INSTALL? (Y = Yes, N = No)
-startes=Y									# START EUROSCOPE AFTER SUCCESSFUL AIRAC UPDATE? (Y = Yes, N = No)
+autoupdate=Y	# Update this script from GitHub Releases (Y/N)
+usesubdirs=Y	# Use a separate folder for each package (Y/N)
+usecustomfiles=N	# Copy files from customfilesdir (Y/N)
+delpackage=N	# Delete the ZIP after installation (Y/N)
+startes=Y	# Start EuroScope after a successful update (Y/N)
 "@
+
+# Align generated comments after Windows paths have been expanded.
+$template = $defaultConfig -split '\r?\n'
+$width = ($template -replace '\t#.*$' | Measure-Object -Property Length -Maximum).Maximum
+# Leave room on either side of the placeholder lengths within a tab stop.
+$width = [int]([Math]::Ceiling($width / 8) * 8 + 1)
+$defaultConfig = $(foreach ($line in $template) {
+    $setting, $comment = $line -split '\t#', 2
+    if ($comment) { $setting.PadRight($width) + "`t#" + $comment } else { $line }
+}) -join [Environment]::NewLine
 
 <# ########################################################################
 ##############        BASE CODE OF THE SCRIPT FOLLOWS        ##############
@@ -32,7 +42,7 @@ startes=Y									# START EUROSCOPE AFTER SUCCESSFUL AIRAC UPDATE? (Y = Yes, N =
 ######################################################################## #>
 
 # SET VERSION
-$scriptversion = 	"v20261218-47" 	# TO BE INCREMENTED BY DEVELOPER ON EVERY SCRIPT UPDATE
+$scriptversion = "v20261218-48"  # Must match the release tag.
 $compatibleairac =	"2603"			# TO BE INCREMENTED BY DEVELOPER ON SIGNIFICANT SCRIPT CHANGES
 
 # HELPER FUNCTION FOR HOST WRITES
@@ -80,12 +90,42 @@ if (-not $origRoot) {
             continue
         }
         if ($LASTEXITCODE -eq 0) { exit 0 }
+        if ($LASTEXITCODE -eq 43) {
+            if (![Console]::IsInputRedirected) {
+                Write-Host '  [Enter] Open config.txt in Notepad'
+                Write-Host '  [Esc]   Exit and edit manually'
+                do { $key = [Console]::ReadKey($true).Key } until ($key -in 'Enter','Escape')
+                if ($key -eq 'Enter') {
+                    $path = Join-Path $origRootValue 'config.txt'
+                    try {
+                        Start-Process -FilePath "$env:SystemRoot\System32\notepad.exe" -ArgumentList ('"{0}"' -f $path) -ErrorAction Stop
+                    } catch {
+                        Write-Warning "Could not open Notepad. Open $path manually. Press any key to exit."
+                        [void][Console]::ReadKey($true)
+                    }
+                }
+            }
+            # Close run.bat's dedicated -NoExit host after setup, never an existing shell.
+            $launchArguments = [Environment]::GetCommandLineArgs()
+            if ($launchArguments -contains '-NoExit' -and $launchArguments -contains $scriptSource) {
+                [Environment]::Exit(0)
+            }
+            exit 0
+        }
         if ($LASTEXITCODE -eq 42) { continue } # Run the newly installed script.
         Stop-UpdateWithError
     }
 }
 
 # HELPER FUNCTIONS TO FIND AND DOWNLOAD THE LATEST PACKAGE IN TABLE ON AERONAV WEBSITE
+function Get-AeroNavLabel($Fir) {
+    switch ($Fir) {
+        'EXCXO' { 'EXCXO-vNAAATS' }
+        'EDXX'  { 'FIS' }
+        default { 'Full-Package' }
+    }
+}
+
 function Select-AeroNavPackage($Fir, $LabelPattern, $Rows, $RowType, $TextType) {
     $pattern = "^ES\s+$Fir\s+$LabelPattern\s+(?<cycle>\d{4})\s*/\s*(?<revision>\d{1,2})\s+(?<version>\d{1,4})\s+(?<released>\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})(?:\s|$)"
     $packages = foreach ($row in $Rows) {
@@ -142,7 +182,7 @@ function Get-ManualAeroNavArchive($Fir, $PackageDirectory, $PageUri, $Label, $Mi
     if ([Console]::IsInputRedirected) { throw 'Microsoft Edge was not found. Download the package manually and enter its ZIP filename.' }
 
     $before = Get-AeroNavZipSnapshot $PackageDirectory
-    Write-HostClean "Microsoft Edge was not found. In your browser, open $PageUri and download the latest $Fir full-package ZIP into $PackageDirectory.`nPress any key once the ZIP is saved." -ForegroundColor Yellow
+    Write-HostClean "Microsoft Edge was not found. In your browser, open $PageUri and download the latest $Fir $Label ZIP into $PackageDirectory.`nPress any key once the ZIP is saved." -ForegroundColor Yellow
     [void][Console]::ReadKey($true)
 
     $labelPattern = $Label -replace '-', '[-_ ]'
@@ -151,7 +191,7 @@ function Get-ManualAeroNavArchive($Fir, $PackageDirectory, $PageUri, $Label, $Mi
     $packages = @(Find-AeroNavZip $PackageDirectory $pattern $before | Where-Object {
         $_.Name -match $pattern -and [int]$Matches.airac.Substring(0, 4) -ge $MinimumCycle
     })
-    if ($packages.Count -eq 0) { throw "No new, compatible $Fir full-package ZIP was found in $PackageDirectory. Check that the download finished and was saved there." }
+    if ($packages.Count -eq 0) { throw "No new, compatible $Fir $Label ZIP was found in $PackageDirectory. Check that the download finished and was saved there." }
     if ($packages.Count -gt 1) { throw "More than one new $Fir ZIP was found. Start over and enter the filename you want to use." }
 
     $package = $packages[0]
@@ -169,7 +209,7 @@ function Get-AeroNavArchive {
     if (-not (Test-Path -LiteralPath $PackageDirectory -PathType Container)) { throw 'The package directory must be a folder.' }
     $page = if ($Fir -eq 'EXCXO') { 'EXCXO' } else { 'EDXX' }
     $pageUri = "https://files.aero-nav.com/$page"
-    $label = if ($Fir -eq 'EXCXO') { 'EXCXO-Install' } else { 'Full-Package' }
+    $label = Get-AeroNavLabel $Fir
     $labelPattern = $label -replace '-', '[-_ ]'
     $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
     if (-not (Test-Path -LiteralPath $edge -PathType Leaf)) { $edge = "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe" }
@@ -194,7 +234,7 @@ function Get-AeroNavArchive {
     $oldWindows = @($root.FindAll($children, $edgeWindow) | ForEach-Object { $_.Current.NativeWindowHandle })
     Start-Process -FilePath $edge -ArgumentList '--new-window', $pageUri -WindowStyle Normal -ErrorAction Stop
 
-    Write-HostClean "Checking AeroNav for the latest $Fir full package ..."
+    Write-HostClean "Checking AeroNav for the latest $Fir $label package ..."
     $deadline = [datetime]::UtcNow.AddMinutes(5)
     $newWindowDeadline = [datetime]::UtcNow.AddSeconds(5)
     $openedWindow = $null
@@ -326,36 +366,186 @@ $configFile = Join-Path $origRoot 'config.txt'
 $customScript = Join-Path $origRoot 'custom.ps1'
 $customSample = Join-Path $origRoot 'custom-sample.ps1'
 
-# CHECK IF CONFIGURATION FILE EXISTS. IF NOT, CREATE IT WITH DEFAULT VALUES
-if (-not (Test-Path $configFile)) {
-	Write-Host "Configuration file not found. Creating config.txt with default settings..." -ForegroundColor Yellow
-	# Create the config.txt file with default settings
-	$defaultConfig | Out-File -FilePath $configFile -Encoding UTF8 -ErrorAction Stop
+function Write-UpdaterDivider {
+    Write-Host ("  " + ('-' * 73)) -ForegroundColor DarkGray
+    Write-Host ''
 }
 
-# READ CONFIGURATION FILE, CONVERT TO TRIMMED DICTIONARY WHILE IGNORING EMPTY LINES, TABS AND COMMENTS
+function Write-UpdaterHeader($Title, $Before, $After) {
+    Write-Host ("`n" * 30) -NoNewline
+    $welcomeTitle = '  EUROSCOPE AIRAC UPDATER'
+    Write-Host ($welcomeTitle.PadRight(73 - $scriptversion.Length) + "$scriptversion  ") -ForegroundColor White -BackgroundColor DarkBlue -NoNewline
+    Write-Host ''
+    Write-Host '  brought to you by twitch.tv/malanquerido'
+    Write-Host ''
+    Write-UpdaterDivider
+    Write-Host "  $Title" -ForegroundColor Cyan
+    Write-FileLine "  $Before " 'config.txt' $After
+    Write-Host "  $configFile"
+    Write-Host ''
+}
+
+function Write-UpdaterWarning([string]$Message) {
+    Write-Host '  ' -NoNewline
+    Write-Host '[!]' -ForegroundColor Black -BackgroundColor DarkYellow -NoNewline
+    Write-Host " $Message"
+}
+
+function Write-FileLine($Before, $FileName, $After) {
+    Write-Host $Before -NoNewline
+    Write-Host " $FileName " -ForegroundColor Black -BackgroundColor Red -NoNewline
+    Write-Host $After
+}
+
+function Show-SetupScreen {
+    if ($firstRun) {
+        Write-UpdaterHeader 'First-time setup' 'A new' ' has been created. Review the settings below.'
+        Write-Host '  1. Check packagedir, esdocsdir, esappdir and backupdir.'
+        Write-Host '  2. Set vatsimcid, realname, obscallsign and vatsimrating.'
+        Write-Host '  3. Optionally adjust the default settings to your preferences.'
+        Write-Host ''
+        Write-Host '  Set vatsimpasswd and hoppiecode to have them applied automatically.'
+        Write-Host '  Otherwise, leave them blank and enter them manually in EuroScope.'
+        Write-Host ''
+        Write-UpdaterWarning 'Credentials in config.txt are stored in plain text.'
+    } else {
+        Write-UpdaterHeader 'Check config.txt' 'Correct the following settings in' ' before continuing.'
+        if ($addedMessage) { Write-Host "  $addedMessage" -ForegroundColor Yellow }
+        foreach ($issue in $issues) { Write-Host "  - $issue" }
+        Write-Host ''
+        Write-UpdaterWarning 'No AIRAC files were changed.'
+    }
+    Write-Host ''
+    Write-Host '  Save your changes and double-click run.bat again.'
+    Write-Host ''
+    Write-UpdaterDivider
+}
+
+# Configuration must be ready before any network request or installation.
+$firstRun = !(Test-Path -LiteralPath $configFile -ErrorAction Stop)
+if ($firstRun) {
+    [IO.File]::WriteAllText($configFile, $defaultConfig + [Environment]::NewLine, [Text.Encoding]::UTF8)
+    Show-SetupScreen
+    exit 43
+}
+
+# Preserve user comments, unknown keys and the order of existing settings.
+$lines = [Collections.Generic.List[string]]::new()
+# Notepad may save UTF-8 without a BOM. Fall back to the Windows code page for older files.
+try {
+    $lines.AddRange([IO.File]::ReadAllLines($configFile, [Text.UTF8Encoding]::new($false, $true)))
+} catch [Text.DecoderFallbackException] {
+    $lines.AddRange([IO.File]::ReadAllLines($configFile, [Text.Encoding]::Default))
+}
 $config = @{}
-foreach ($configLine in (Get-Content -LiteralPath $configFile -ErrorAction Stop)) {
-	if ($configLine -notmatch '^\s*[^\s#=][^=]*=') { continue }
-	$line = $configLine -split '=', 2 # SPLIT ONLY AT FIRST EQUAL SIGN TO ALLOW EQUAL SIGNS IN PASSWORDS ETC.
-	$key = $line[0].Trim()
-	$value = ($line[1] -replace '\s*#.*', '' -replace '\t', '').Trim()
-	$config[$key] = $value
+$issues = [Collections.Generic.List[string]]::new()
+$lineNumber = 0
+foreach ($line in $lines) {
+    $lineNumber++
+    if ($line -match '^\s*(#|$)') { continue }
+    if ($line -notmatch '^\s*([^#=\s]+)\s*=(.*)$') {
+        $issues.Add("Line $lineNumber - expected a setting in the form name=value.")
+        continue
+    }
+    $key = $Matches[1]
+    # Only a whitespace-separated # starts an inline comment. Passwords may contain # or =.
+    $value = ($Matches[2] -replace '\s+#.*$', '').Trim()
+    if ($config.ContainsKey($key)) { $issues.Add("Line $lineNumber - duplicate setting. Keep one entry per setting.") }
+    $config[$key] = $value
 }
 
-# ADD NEW DEFAULT SETTINGS TO EXISTING CONFIGURATION FILES
-$missingSettings = foreach ($defaultLine in ($defaultConfig -split '\r?\n')) {
-	if ($defaultLine -match '^([^#=]+)=' -and -not $config.ContainsKey($Matches[1].Trim())) {
-		$config[$Matches[1].Trim()] = ($defaultLine -split '=', 2)[1].Split('#')[0].Trim()
-		$defaultLine
-	}
+# Walk the template in order. Insert after the preceding key or section heading.
+$position = 0
+$addedMessage = $null
+$added = [Collections.Generic.List[string]]::new()
+foreach ($templateLine in ($defaultConfig -split '\r?\n')) {
+    if (!$templateLine) { continue }
+    $header = $templateLine.StartsWith('#')
+    if ($header) {
+        $pattern = '^\s*' + [regex]::Escape($templateLine) + '\s*$'
+    } else {
+        $key, $raw = $templateLine -split '=', 2
+        $pattern = '^\s*' + [regex]::Escape($key) + '\s*='
+    }
+    $index = 0
+    while ($index -lt $lines.Count -and $lines[$index] -notmatch $pattern) { $index++ }
+    if ($index -lt $lines.Count) {
+        $position = $index + 1
+    } elseif (!$header) {
+        $lines.Insert($position, $templateLine)
+        $position++
+        $added.Add($key)
+        $config[$key] = ($raw -replace '\s+#.*$', '').Trim()
+    }
 }
-if ($missingSettings) {
-	Add-Content -LiteralPath $configFile -Value (@('') + $missingSettings) -ErrorAction Stop
+if ($added.Count -and $issues.Count) {
+    $issues.Add("Missing settings: $($added -join ', '). Fix the file format first, then restart to add them.")
+} elseif ($added.Count) {
+    # Stage beside the original so a failed write cannot truncate the user's file.
+    $stagedConfig = Join-Path $origRoot ([guid]::NewGuid().ToString() + '.tmp')
+    try {
+        [IO.File]::WriteAllLines($stagedConfig, $lines.ToArray(), [Text.Encoding]::UTF8)
+        [IO.File]::Replace($stagedConfig, $configFile, [NullString]::Value)
+    } finally {
+        if ([IO.File]::Exists($stagedConfig)) { [IO.File]::Delete($stagedConfig) }
+    }
+    $addedMessage = "Missing settings added to config.txt with defaults: $($added -join ', ')."
 }
+
+foreach ($option in 'autoupdate','usesubdirs','usecustomfiles','delpackage','startes') {
+    if ($config[$option] -notmatch '^[YN]$') { $issues.Add("$option - enter Y or N.") }
+    else { $config[$option] = $config[$option].ToUpperInvariant() }
+}
+foreach ($key in 'packagedir','esdocsdir','esappdir','customfilesdir') {
+    if ($key -eq 'customfilesdir' -and $config.usecustomfiles -ne 'Y') { continue }
+    if (![IO.Directory]::Exists($config[$key])) { $issues.Add("$key - enter an existing folder.") }
+}
+if ($config.startes -eq 'Y' -and [IO.Directory]::Exists($config.esappdir) -and
+    ![IO.File]::Exists((Join-Path $config.esappdir 'EuroScope.exe'))) {
+    $issues.Add('esappdir - choose the folder containing EuroScope.exe.')
+}
+try {
+    $backupPath = [IO.Path]::GetFullPath($config.backupdir)
+    $docsPath = if ($config.esdocsdir) { [IO.Path]::GetFullPath($config.esdocsdir) }
+    $rootPath = [IO.Path]::GetPathRoot($config.backupdir)
+    if (!$rootPath -or ([IO.Path]::DirectorySeparatorChar -eq '\' -and $rootPath.Length -lt 3) -or
+        $backupPath -eq [IO.Path]::GetPathRoot($backupPath) -or [IO.File]::Exists($backupPath) -or
+        ($docsPath -and $backupPath.TrimEnd('\','/') -eq $docsPath.TrimEnd('\','/'))) {
+        throw 'Invalid backup path'
+    }
+} catch {
+    $issues.Add('backupdir - enter a full backup folder path different from esdocsdir.')
+}
+if ($config.frsscturl) {
+    $url = $null
+    if (![uri]::TryCreate($config.frsscturl, [UriKind]::Absolute, [ref]$url) -or
+        $url.Scheme -notin 'http','https' -or $url.AbsolutePath -notlike '*.zip') {
+        $issues.Add('frsscturl - enter an HTTP(S) ZIP URL or leave it blank.')
+    }
+}
+if ($config.vatsimcid -notmatch '^[1-9][0-9]*$') { $issues.Add('vatsimcid - enter your numeric VATSIM ID.') }
+if (!$config.realname -or $config.realname -match '^YOUR[- ]?NAME$') { $issues.Add('realname - enter your name.') }
+if ($config.obscallsign -eq 'XX_OBS' -or $config.obscallsign -notmatch '^[A-Z0-9]+(_[A-Z0-9]+)*_OBS$') {
+    $issues.Add('obscallsign - enter your observer callsign ending in _OBS.')
+}
+# LastSession uses zero-based EuroScope indices. Slot 5 is unused.
+$ratings = @{ S1='1'; S2='2'; S3='3'; C1='4'; C3='6' }
+if ($ratings.ContainsKey($config.vatsimrating)) {
+    $config.vatsimrating = $ratings[$config.vatsimrating]
+} elseif ($config.vatsimrating -notmatch '^([1-46-9]|10|11)$') {
+    $issues.Add('vatsimrating - enter S1 (1), S2 (2), S3 (3), C1 (4) or C3 (6).')
+}
+if ($config.defaultserver -notmatch '^\S+$') { $issues.Add('defaultserver - enter AUTOMATIC or a server name.') }
+if ($config.vatsimpasswd -eq 'PASSWORD') { $issues.Add('vatsimpasswd - replace the placeholder or leave blank.') }
+if ($config.hoppiecode -eq 'YOUR-HOPPIE-CODE') { $issues.Add('hoppiecode - replace the placeholder or leave blank.') }
+if ($issues.Count) {
+    Show-SetupScreen
+    exit 43
+}
+if ($addedMessage) { Write-Host $addedMessage -ForegroundColor Yellow }
 
 # UPDATE THIS SCRIPT BEFORE STARTING THE AIRAC UPDATE
-if ($config['autoupdate'] -eq 'Y') {
+if ($config.autoupdate -eq 'Y') {
     $updateDirectory = $null
     try {
         $repository = 'malanquerido/euroscope-airac-updater'
@@ -448,65 +638,48 @@ if ($config['autoupdate'] -eq 'Y') {
     }
 }
 
-# SET NEEDED VARIABLES
-$packagedir		= if ($config['packagedir']) { $config['packagedir'] } else { "$($env:USERPROFILE)\Downloads" }
-$esdocsdir		= if ($config['esdocsdir']) { $config['esdocsdir'] } else { "$($env:USERPROFILE)\AppData\Roaming\EuroScope" }
-$esappdir		= if ($config['esappdir']) { $config['esappdir'] } else { "$(${env:PROGRAMFILES(X86)})\EuroScope" }
-$backupdir		= if ($config['backupdir']) { $config['backupdir'] } else { "$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Backups" }
-$customfilesdir	= if ($config['customfilesdir']) { $config['customfilesdir'] } else { "$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Custom" }
-$frsscturl		= if ($config['frsscturl']) { $config['frsscturl'] } else { "" }
-$vatsimcid		= if ($config['vatsimcid']) { $config['vatsimcid'] } else { "YOUR VATSIM ID" }
-$vatsimpasswd	= if ($config['vatsimpasswd']) { $config['vatsimpasswd'] } else { "" }
-$vatsimrating	= if ($config['vatsimrating']) { $config['vatsimrating'] } else { "0" }
-$defaultserver	= if ($config['defaultserver']) { $config['defaultserver'] } else { "AUTOMATIC" }
-$obscallsign	= if ($config['obscallsign']) { $config['obscallsign'] } else { "XX_OBS" }
-$realname		= if ($config['realname']) { $config['realname'] } else { "YOUR NAME" }
-$hoppiecode		= if ($config['hoppiecode']) { $config['hoppiecode'] } else { "" }
-
-# SET SCRIPT OPTIONS
-$usesubdirs		= if ($config['usesubdirs']) { $config['usesubdirs'] } else { "N" }
-$usecustomfiles	= if ($config['usecustomfiles']) { $config['usecustomfiles'] } else { "N" }
-$delpackage		= if ($config['delpackage']) { $config['delpackage'] } else { "N" }
-$startes		= if ($config['startes']) { $config['startes'] } else { "Y" }
+# SET NEEDED VARIABLES from the validated configuration only.
+$packagedir = $config.packagedir
+$esdocsdir = $config.esdocsdir
+$esappdir = $config.esappdir
+$backupdir = $config.backupdir
+$customfilesdir = $config.customfilesdir
+$frsscturl = $config.frsscturl
+$vatsimcid = $config.vatsimcid
+$vatsimpasswd = $config.vatsimpasswd
+$vatsimrating = $config.vatsimrating
+$defaultserver = $config.defaultserver
+$obscallsign = $config.obscallsign
+$realname = $config.realname
+$hoppiecode = $config.hoppiecode
+$usesubdirs = $config.usesubdirs
+$usecustomfiles = $config.usecustomfiles
+$delpackage = $config.delpackage
+$startes = $config.startes
 
 # CHECK IF EUROSCOPE IS RUNNING AND INSTALLATION DIRECTORIES EXIST
 if (Get-Process 'euroscope' -ErrorAction SilentlyContinue) { Stop-UpdateWithError 'EuroScope seems to be running. Please close before updating your AIRAC.' }
-if (!(Test-Path -Path $esdocsdir)) { Stop-UpdateWithError 'EuroScope Documents directory not found. Please specify the directory in config.txt.' }
-if (!(Test-Path -Path $esappdir)) { Stop-UpdateWithError 'EuroScope Application directory not found. Please specify the directory in config.txt.' }
-if ($usecustomfiles.contains("Y") -and !(Test-Path -Path $customfilesdir)) { Stop-UpdateWithError 'Custom files directory not found. Please specify the directory in config.txt or disable custom files.' }
+if (!(Test-Path -LiteralPath $esdocsdir)) { Stop-UpdateWithError 'EuroScope Documents directory not found. Please specify the directory in config.txt.' }
+if (!(Test-Path -LiteralPath $esappdir)) { Stop-UpdateWithError 'EuroScope Application directory not found. Please specify the directory in config.txt.' }
+if ($usecustomfiles -eq "Y" -and !(Test-Path -LiteralPath $customfilesdir)) { Stop-UpdateWithError 'Custom files directory not found. Please specify the directory in config.txt or disable custom files.' }
 
 # WELCOME SCREEN AND PROMPT FOR THE LATEST PACKAGE FILENAME OR FIR TO DOWNLOAD
-Write-Host ("`n" * 30) -NoNewline
-$welcomeTitle = '  EUROSCOPE AIRAC UPDATER'
-Write-Host ($welcomeTitle.PadRight(73 - $scriptversion.Length) + "$scriptversion  ") -ForegroundColor White -BackgroundColor DarkBlue
-Write-Host '  brought to you by twitch.tv/malanquerido'
-Write-Host ''
-Write-Host ("  " + ('-' * 73)) -ForegroundColor DarkGray
-Write-Host ''
+Write-UpdaterHeader 'AIRAC update' 'This update uses the settings saved in' '.'
 Write-Host '  This script backs up your existing AIRAC files, installs the newest'
-Write-Host '  package, and applies your EuroScope settings. Before continuing,'
-Write-Host '  set your paths and preferences in ' -NoNewline
-Write-Host ' config.txt ' -ForegroundColor Black -BackgroundColor Red -NoNewline
-Write-Host '.'
+Write-Host '  package, and applies your EuroScope settings.'
+Write-Host '  Changes to config.txt take effect the next time you run the updater.'
 Write-Host ''
-Write-Host '  For further profile and plugin tweaks, also see ' -NoNewline
-Write-Host ' custom-sample.ps1 ' -ForegroundColor Black -BackgroundColor Red -NoNewline
-Write-Host '.'
-Write-Host '  Copy it to ' -NoNewline
-Write-Host ' custom.ps1 ' -ForegroundColor Black -BackgroundColor Red -NoNewline
-Write-Host ' beside run.bat and edit it to suit your setup.'
+Write-FileLine '  For further profile and plugin tweaks, also see ' 'custom-sample.ps1' '.'
+Write-FileLine '  Copy it to ' 'custom.ps1' ' beside run.bat and edit it to suit your setup.'
 Write-Host ''
-Write-Host '  ' -NoNewline
-Write-Host '[!]' -ForegroundColor Black -BackgroundColor DarkYellow -NoNewline
-Write-Host ' EuroScope MUST NOT be started before the update is completed.'
+Write-UpdaterWarning 'EuroScope MUST NOT be started before the update is completed.'
 Write-Host ''
-Write-Host ("  " + ('-' * 73)) -ForegroundColor DarkGray
-Write-Host ''
-$packagename = Read-Host -Prompt "Enter a ZIP filename or a FIR to update (EDGG, EDMM, EDWW, EXCXO).`n> "
+Write-UpdaterDivider
+$packagename = Read-Host -Prompt "Enter a ZIP filename or a FIR to update (EDGG, EDMM, EDWW, EDXX, EXCXO).`n> "
 $packagename = "$packagename".Trim()
 
 # ACQUIRE THE PACKAGE BEFORE MODIFYING THE EUROSCOPE INSTALLATION
-if (@('EDGG', 'EDMM', 'EDWW', 'EXCXO') -contains $packagename) {
+if (@('EDGG', 'EDMM', 'EDWW', 'EDXX', 'EXCXO') -contains $packagename) {
     try {
         $packagename = Get-AeroNavArchive $packagename.ToUpperInvariant() $packagedir $compatibleairac
     } catch {
@@ -517,7 +690,8 @@ if (@('EDGG', 'EDMM', 'EDWW', 'EXCXO') -contains $packagename) {
     }
 }
 $packagename = $packagename -replace '\.zip$', ''
-if ($packagename.Length -lt 11) {
+if ($packagename.Length -lt 15 -or $packagename -notmatch '^[A-Z0-9]{4}' -or
+    $packagename -match '[\\/:*?]' -or $packagename.Substring($packagename.Length-11, 4) -notmatch '^[0-9]{4}$') {
     Stop-UpdateWithError "Your input '$packagename' was invalid. Please try again."
 }
 $packagefile = Join-Path $packagedir "$packagename.zip"
@@ -530,58 +704,61 @@ if (($packagename).Substring(0, 5) -Eq "EXCXO") {
 }
 $packageairac = ($packagename).Substring($packagename.Length-11, 4)
 
-# CHECK IF SUBDIRECTORIES SHALL BE USED
-if ($usesubdirs.contains("Y")) {
-	$esdocsdir = "$esdocsdir\$packagefir"
-	if (!(Test-Path -Path $esdocsdir)) { New-Item -ItemType Directory -Path "$esdocsdir" }
-}
-
-# TEST IF NECESSARY FILES EXIST AND AIRAC COMPATIBLE, THEN RESET ERROR COUNT FOR DEBUGGING
-if (!(Test-Path -Path $packagefile)) { Stop-UpdateWithError 'Package not found. Please download manually from https://files.aero-nav.com or check spelling.' }
-if ($packageairac -Lt $compatibleairac) { Stop-UpdateWithError "AIRAC $packageairac is not compatible. Please download the latest package from https://files.aero-nav.com." }
+# Check the package and both paths before touching existing files.
+if (!(Test-Path -LiteralPath $packagefile -PathType Leaf)) { Stop-UpdateWithError 'Package not found. Please download manually from https://files.aero-nav.com or check spelling.' }
+Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
+if (!(Test-AeroNavZip $packagefile)) { Stop-UpdateWithError 'The package ZIP is empty or unreadable. Download it again.' }
+if ($packageairac -lt $compatibleairac) { Stop-UpdateWithError "AIRAC $packageairac is not compatible. Please download the latest package from https://files.aero-nav.com." }
 $error.Clear()
 
-# BACKUP OLD $packagefir DIRECTORY WITH PRIOR DELETION OF THE LAST BACKUP
-Write-HostClean "Creating backup ..."; Start-Sleep -Seconds 1
-if (!(Test-Path -Path $backupdir)) { New-Item -ItemType Directory -Path "$backupdir" }
-if ($usesubdirs.contains("Y")) {
-	if (Test-Path -Path "$backupdir\$packagefir") { Remove-Item "$backupdir\$packagefir" -Recurse -Force }
-	Copy-Item -Path $esdocsdir -Destination "$backupdir\$packagefir" -Recurse
-} else {
-	Remove-Item "$backupdir\$packagefir*" -Recurse -Force
-	Copy-Item -Path "$esdocsdir\$packagefir*" -Destination "$backupdir" -Recurse
+# Keep backup and package paths separate in both folder layouts.
+$filter = if ($usesubdirs -eq 'Y') { $packagefir } else { "$packagefir*" }
+function Test-PackagePath($Parent, $Path) {
+    $prefix = Join-Path $Parent $packagefir
+    if ($usesubdirs -eq 'Y') {
+        $prefix += [IO.Path]::DirectorySeparatorChar
+        $Path += [IO.Path]::DirectorySeparatorChar
+    }
+    return $Path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)
+}
+if ((Test-PackagePath $docsPath $backupPath) -or (Test-PackagePath $backupPath $docsPath)) {
+    Stop-UpdateWithError 'Check backupdir and esdocsdir in config.txt. Keep backups outside the package being updated.'
 }
 
-# DELETE OLD $packagefir DIRECTORY AND $packagefir FILES IN ES DIRECTORY
-Write-HostClean "Deleting old package files ..."; if ($usesubdirs.contains("Y")) { Remove-Item "$esdocsdir" -Recurse -Force } else { Remove-Item "$esdocsdir\$packagefir*" -Recurse -Force }
+# Never remove the input archive as part of a package or backup cleanup.
+if ((Test-PackagePath $docsPath $packagefile) -or (Test-PackagePath $backupPath $packagefile)) {
+    Stop-UpdateWithError 'Move the ZIP outside the package and backup folders and check packagedir.'
+}
+
+# Stop on backup errors before removing any installed files.
+$current = @(Get-ChildItem -LiteralPath $docsPath -Filter $filter -Force -ErrorAction Stop)
+if ($current.Count) {
+    Write-HostClean 'Creating backup ...'
+    [IO.Directory]::CreateDirectory($backupPath) | Out-Null
+    $previous = @(Get-ChildItem -LiteralPath $backupPath -Filter $filter -Force -ErrorAction Stop)
+    if ($previous.Count) { Remove-Item -LiteralPath $previous.FullName -Recurse -Force -ErrorAction Stop }
+    Copy-Item -LiteralPath $current.FullName -Destination $backupPath -Recurse -Force -ErrorAction Stop
+    Write-HostClean 'Deleting old package files ...'
+    Remove-Item -LiteralPath $current.FullName -Recurse -Force -ErrorAction Stop
+}
+if ($usesubdirs -eq 'Y') { $esdocsdir = Join-Path $docsPath $packagefir }
 
 # EXTRACT THE LATEST PACKAGE TO ES DIRECTORY
 Write-HostClean "Extracting package ..."
 Expand-Archive -LiteralPath $packagefile -DestinationPath $esdocsdir -Force -ErrorAction Stop
 
 # RENAME PROFILE FILES TO MATCH FIR PREFIX, IF NO SUBDIRECTORIES ARE USED
-if (-not $usesubdirs.contains("Y")) {
+if ($usesubdirs -ne "Y") {
 	Write-HostClean "Renaming profile files (if applicable) ..."; Start-Sleep -Seconds 1
-	if ($packagename.contains("EDGG")) {} # FOR PACKAGES ARE ALREADY IN CORRECT FORMAT
-	if ($packagename.contains("BIRD")) { # FOR BIRD PACKAGE
-		Rename-Item -Path "$esdocsdir\BIRD_TopSky.prf" -NewName "BIRD FIR - OCA.prf"
-	}
-	if ($packagename.contains("EDMM")) { # FOR EDMM PACKAGE
-		Rename-Item -Path "$esdocsdir\iCAS2.prf" -NewName "EDMM FIR - Muenchen iCAS2.prf"
-		Rename-Item -Path "$esdocsdir\TWR_PHX_DAY.prf" -NewName "EDMM FIR - TWR PHX Day.prf"
-		Rename-Item -Path "$esdocsdir\TWR_PHX_NIGHT.prf" -NewName "EDMM FIR - TWR PHX Night.prf"
-	}
-	if ($packagename.contains("EDWW")) {} # EDWW PACKAGES ARE ALREADY IN CORRECT FORMAT
-	if ($packagename.contains("EDXX")) { # FOR EDXX PACKAGE
-		Rename-Item -Path "$esdocsdir\FIS.prf" -NewName "EDXX FIS.prf"
-	}
-	if ($packagename.contains("EXCXO")) { # FOR EXCXO PACKAGE
-		Rename-Item -Path "$esdocsdir\OCA vNAATTS Beta.prf" -NewName "EXCXO FSS - OCA.prf"
-	}
-	if ($packagename.contains("LPPO")) { # FOR LPPO PACKAGE
-		Rename-Item -Path "$esdocsdir\LPPO.prf" -NewName "LPPO FIR.prf"
-		Rename-Item -Path "$esdocsdir\LPPO_TS.prf" -NewName "LPPO FIR - OCA.prf"
-	}
+    switch ($packagefir) {
+        'EDMM' {
+            Rename-Item -LiteralPath "$esdocsdir\iCAS2.prf" -NewName "EDMM FIR - Muenchen iCAS2.prf"
+            Rename-Item -LiteralPath "$esdocsdir\TWR_PHX_DAY.prf" -NewName "EDMM FIR - TWR PHX Day.prf"
+            Rename-Item -LiteralPath "$esdocsdir\TWR_PHX_NIGHT.prf" -NewName "EDMM FIR - TWR PHX Night.prf"
+        }
+        'EDXX'  { Rename-Item -LiteralPath "$esdocsdir\FIS.prf" -NewName "EDXX FIS.prf" }
+        'EXCXO' { Rename-Item -LiteralPath "$esdocsdir\OCA vNAATTS.prf" -NewName "EXCXO FSS - OCA.prf" }
+    }
 }
 
 # CHANGE PROFILES: OBSERVER CALLSIGN
@@ -589,33 +766,33 @@ Write-HostClean "Setting observer callsign ..."
 Get-ChildItem "$esdocsdir\$packagefir\Settings" -Include *Profil*.txt -Recurse | ForEach-Object { (Get-Content $_) -Replace 'PROFILE:.+_OBS:',"PROFILE:${obscallsign}:" | Set-Content $_ }
 
 # CHANGE PROFILES: SET VATSIM CREDENTIALS
-if ($usesubdirs.contains("Y")) {
-	Write-HostClean "Setting VCCS settings ..."
-	Get-ChildItem "$esdocsdir" -Filter *.prf | ForEach-Object { (Get-Content $_.FullName).Replace("TeamSpeakVccs`tTs3NickName`tYOUR ID", "TeamSpeakVccs`tTs3NickName`t$vatsimcid") | Set-Content $_.FullName }
-	Write-HostClean "Preparing LastSession data (VATSIM credentials, etc.) ..."; Start-Sleep -Seconds 1
-	Get-ChildItem "$esdocsdir" -Filter *.prf | ForEach-Object { (Get-Content $_.FullName) ` | Where-Object { $_ -notmatch "LastSession\t(callsign|realname|certificate|password|rating|server|tovatsim)" } ` | Set-Content $_.FullName }
-	Write-HostClean "Setting LastSession data (VATSIM credentials, etc.) ..."; Start-Sleep -Seconds 1
-	Get-ChildItem "$esdocsdir" -Filter *.prf | ForEach-Object { Add-Content $_.Fullname -value "`nLastSession`tcallsign`t$obscallsign`nLastSession`trealname`t$realname`nLastSession`tcertificate`t$vatsimcid`nLastSession`tpassword`t$vatsimpasswd`nLastSession`trating`t$vatsimrating`nLastSession`tserver`t$defaultserver`nLastSession`ttovatsim`t1" }
-} else {
-	Write-HostClean "Setting VCCS settings ..."
-	Get-ChildItem "$esdocsdir" -Filter ($packagefir + "*.prf") | ForEach-Object { (Get-Content $_.FullName).Replace("TeamSpeakVccs`tTs3NickName`tYOUR ID", "TeamSpeakVccs`tTs3NickName`t$vatsimcid") | Set-Content $_.FullName }
-	Write-HostClean "Preparing LastSession data (VATSIM credentials, etc.) ..."; Start-Sleep -Seconds 1
-	Get-ChildItem "$esdocsdir" -Filter ($packagefir + "*.prf") | ForEach-Object { (Get-Content $_.FullName) ` | Where-Object { $_ -notmatch "LastSession\t(callsign|realname|certificate|password|rating|server|tovatsim)" } ` | Set-Content $_.FullName }
-	Write-HostClean "Setting LastSession data (VATSIM credentials, etc.) ..."; Start-Sleep -Seconds 1
-	Get-ChildItem "$esdocsdir" -Filter ($packagefir + "*.prf") | ForEach-Object { Add-Content $_.Fullname -value "`nLastSession`tcallsign`t$obscallsign`nLastSession`trealname`t$realname`nLastSession`tcertificate`t$vatsimcid`nLastSession`tpassword`t$vatsimpasswd`nLastSession`trating`t$vatsimrating`nLastSession`tserver`t$defaultserver`nLastSession`ttovatsim`t1" }
+Write-HostClean "Setting VCCS and LastSession data ..."
+$profileFilter = if ($usesubdirs -eq 'Y') { '*.prf' } else { "$packagefir*.prf" }
+$profiles = Get-ChildItem -LiteralPath $esdocsdir -Filter $profileFilter -File
+foreach ($file in $profiles) {
+    $lines = Get-Content -LiteralPath $file.FullName | Where-Object { $_ -notmatch '^LastSession\t(callsign|realname|certificate|password|rating|server|tovatsim)\t' }
+    $lines | ForEach-Object { $_.Replace("TeamSpeakVccs`tTs3NickName`tYOUR ID", "TeamSpeakVccs`tTs3NickName`t$vatsimcid") } | Set-Content -LiteralPath $file.FullName
+    Add-Content -LiteralPath $file.FullName -Value "`nLastSession`tcallsign`t$obscallsign`nLastSession`trealname`t$realname`nLastSession`tcertificate`t$vatsimcid`nLastSession`tpassword`t$vatsimpasswd`nLastSession`trating`t$vatsimrating`nLastSession`tserver`t$defaultserver`nLastSession`ttovatsim`t1"
 }
 
-# CHANGE TOPSKY HOPPIE CODE: SET HOPPIE CODE
+# EDMM ships templates. Leave them intact and write only the active file.
 Write-HostClean "Setting HOPPIE code ..."
-Get-ChildItem "$esdocsdir\$packagefir\Plugins\" TopSkyCPDLChoppieCode.txt -Recurse | ForEach-Object { $hoppiecode | Set-Content $_.FullName }
+Get-ChildItem -LiteralPath "$esdocsdir\$packagefir\Plugins" -File -Recurse |
+    Where-Object { $_.Name -eq 'TopSkyCPDLChoppieCode.txt' -or ($hoppiecode -and $_.Name -eq 'TopSkyCPDLChoppieCode.template.txt') } |
+    ForEach-Object { $hoppiecode | Set-Content -LiteralPath (Join-Path $_.DirectoryName 'TopSkyCPDLChoppieCode.txt') }
 
 # TO BE IMPLEMENTED IN FUTURE: AUTO-ADD SECOND SWEATBOX SERVER TO ipaddr.txt
 # sweatbox-2.vatsim.net Sweatbox2 in ipaddr.txt
 
 # ADD ATISTYPE TO ATISMAKER URL TO EDGG PACKAGE
-if ($packagename.contains("EDGG")) {
-	Get-ChildItem "$esdocsdir\" -Include EDGG_*.prf -Recurse | ForEach-Object { (Get-Content $_) -Replace '&atistype=.{3}&',"&" -Replace '&depfreq=',"&atistype=&depfreq=" | Set-Content $_ }
-	Get-ChildItem "$esdocsdir\EDGG\Settings" -Include *_General.txt -Recurse | ForEach-Object { (Get-Content $_) -Replace '&atistype=.{3}&',"&" -Replace '&depfreq=',"&atistype=&depfreq=" | Set-Content $_ }
+if ($packagefir -eq 'EDGG') {
+    # Only update active profiles and settings. The data folder can contain backups.
+    $atisFiles = @($profiles) + @(Get-ChildItem -LiteralPath "$esdocsdir\EDGG\Settings" -Filter 'General.txt' -File -Recurse)
+    foreach ($file in $atisFiles) {
+        if (!(Select-String -LiteralPath $file.FullName -SimpleMatch '&depfreq=' -Quiet)) { continue }
+        (Get-Content -LiteralPath $file.FullName) -replace '(?:&atistype=[^&\s]*)*&depfreq=', '&atistype=&depfreq=' |
+            Set-Content -LiteralPath $file.FullName
+    }
 }
 
 # RUN LOCAL CUSTOM PREFERENCES IF PRESENT
@@ -627,7 +804,7 @@ if (Test-Path -LiteralPath $customScript -PathType Leaf) {
 }
 
 # ROUTINE FOR FRSSCT IF FIR WITHIN GERMANY (ED)
-if ($frsscturl.contains(".zip") -and ($packagefir.StartsWith('ED','CurrentCultureIgnoreCase'))) {
+if ($frsscturl -and ($packagefir.StartsWith('ED','CurrentCultureIgnoreCase'))) {
 	# CREATE FRSSCT DIRECTORY TO AVOID INTERFERENCE
 	$frssctdir = Join-Path $esdocsdir "_Update_FRSsct"
 	New-Item -ItemType Directory -Path "$frssctdir"
@@ -723,8 +900,8 @@ SHOWC:1" `
 }
 
 # COPY CUSTOM FILES
-if ($usecustomfiles.contains("Y")) { Write-HostClean "Copying custom files ..."; Start-Sleep -Seconds 1
-	if ($usesubdirs.contains("Y")) {
+if ($usecustomfiles -eq "Y") { Write-HostClean "Copying custom files ..."; Start-Sleep -Seconds 1
+	if ($usesubdirs -eq "Y") {
 		Copy-Item -Path "$customfilesdir\*" -Destination (Split-Path $esdocsdir -Parent) -Recurse -Force
 	} else {
 		Copy-Item -Path "$customfilesdir\*" -Destination $esdocsdir -Recurse -Force
@@ -732,7 +909,7 @@ if ($usecustomfiles.contains("Y")) { Write-HostClean "Copying custom files ...";
 }
 
 # REMOVE ARCHIVE
-if ($delpackage.contains("Y")) { Write-HostClean "Removing package ..."; Remove-Item $packagefile -Force }
+if ($delpackage -eq "Y" -and $Error.Count -eq 0) { Write-HostClean "Removing package ..."; Remove-Item -LiteralPath $packagefile -Force }
 
 # CLEANUP TEMP COPY IF RUNNING FROM TEMP
 Write-HostClean "Removing temporary files ..."
