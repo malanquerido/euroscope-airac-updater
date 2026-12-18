@@ -4,6 +4,8 @@
 
 Install a fresh AeroNav package each AIRAC cycle without re-entering your VATSIM details, observer callsign or Hoppie code. This Windows PowerShell script backs up the previous package and reapplies the settings you configure. To keep other changes, define them in your own files or PowerShell script.
 
+![EuroScope AIRAC Updater asking for a ZIP filename or FIR (EDGG, EDMM, EDWW or EXCXO)](docs/images/airac-prompt.png)
+
 ## First-time setup
 
 1. Close EuroScope and make a separate backup of your EuroScope data. The updater replaces previous backups for the same package. Keep EuroScope closed until the update finishes.

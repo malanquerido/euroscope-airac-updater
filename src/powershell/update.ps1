@@ -484,16 +484,16 @@ Write-Host ''
 Write-Host ("  " + ('-' * 73)) -ForegroundColor DarkGray
 Write-Host ''
 Write-Host '  This script backs up your existing AIRAC files, installs the newest'
-Write-Host '  package, and applies your EuroScope settings. Before continuing, set'
+Write-Host '  package, and applies your EuroScope settings. Before continuing,'
 Write-Host '  set your paths and preferences in ' -NoNewline
 Write-Host ' config.txt ' -ForegroundColor Black -BackgroundColor Red -NoNewline
-Write-Host ' .'
+Write-Host '.'
 Write-Host ''
 Write-Host '  For further profile and plugin tweaks, also see ' -NoNewline
-Write-Host 'custom-sample.ps1' -ForegroundColor Black -BackgroundColor Red -NoNewline
+Write-Host ' custom-sample.ps1 ' -ForegroundColor Black -BackgroundColor Red -NoNewline
 Write-Host '.'
 Write-Host '  Copy it to ' -NoNewline
-Write-Host 'custom.ps1' -ForegroundColor Black -BackgroundColor Red -NoNewline
+Write-Host ' custom.ps1 ' -ForegroundColor Black -BackgroundColor Red -NoNewline
 Write-Host ' beside run.bat and edit it to suit your setup.'
 Write-Host ''
 Write-Host '  ' -NoNewline

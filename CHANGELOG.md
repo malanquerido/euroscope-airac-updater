@@ -7,6 +7,11 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions use 
 ### Added
 
 - Development guidelines, a roadmap, issue forms and a pull request template.
+- Screenshot of the FIR prompt in both READMEs.
+
+### Fixed
+
+- Removed a repeated word and made filename highlighting consistent on the welcome screen.
 
 ### Changed
 
