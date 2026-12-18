@@ -21,3 +21,6 @@ jobs:
           ./tests/SelfUpdate.ps1
           # The simulated restart deliberately leaves LASTEXITCODE at 42.
           exit 0
+      - name: Exercise first launch and restart with run.bat
+        shell: powershell
+        run: ./tests/Launcher.ps1

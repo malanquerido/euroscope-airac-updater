@@ -1,0 +1,62 @@
+# Smoke-test the actual Windows launcher in a disposable OneDrive-style path.
+$ErrorActionPreference = 'Stop'
+$root = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+$folder = Join-Path $root 'OneDrive - Test\EuroScope Updater'
+$config = Join-Path $folder 'config.txt'
+$oldTemp = $env:TEMP
+
+function Invoke-Launcher([string[]]$Expected, [string[]]$Forbidden) {
+    $outFile = Join-Path $root 'stdout.txt'
+    $errFile = Join-Path $root 'stderr.txt'
+    # A short invalid filename stops the last run before package acquisition.
+    $process = Start-Process -FilePath $env:ComSpec -ArgumentList '/d /c run.bat' -WorkingDirectory $folder -PassThru -NoNewWindow -RedirectStandardInput (Join-Path $root 'input.txt') -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+    if (!$process.WaitForExit(30000)) {
+        taskkill.exe /PID $process.Id /T /F | Out-Null
+        throw 'Launcher timed out.'
+    }
+    $process.WaitForExit()
+    $output = [IO.File]::ReadAllText($outFile)
+    if ((Get-Item -LiteralPath $errFile).Length) { throw 'Launcher wrote to stderr.' }
+    foreach ($text in $Expected) {
+        if (!$output.Contains($text)) { throw "Missing launcher message: $text" }
+    }
+    foreach ($text in $Forbidden) {
+        if ($output.Contains($text)) { throw "Unexpected launcher message: $text" }
+    }
+}
+try {
+    New-Item -ItemType Directory -Path $folder -Force | Out-Null
+    $env:TEMP = $root
+    foreach ($file in 'update.ps1','run.bat') {
+        Copy-Item (Join-Path $PSScriptRoot "../src/powershell/$file") $folder
+    }
+    Set-Content (Join-Path $root 'input.txt') 'bad' -Encoding ASCII
+    $prompt = 'Enter a ZIP filename or a FIR'
+    Invoke-Launcher @('First-time setup','config.txt','run.bat') @($prompt,'Check config.txt')
+    if (!(Test-Path -LiteralPath $config -PathType Leaf)) { throw 'Missing config beside run.bat.' }
+    Write-Host 'PASS launcher creates configuration and stops'
+
+    $lines = Get-Content -LiteralPath $config
+    $settings = @{
+        autoupdate='N'; startes='invalid'; esappdir=$folder; esdocsdir=$folder
+        packagedir=$folder; backupdir=(Join-Path $root 'Backup')
+    }
+    $edited = foreach ($line in $lines) {
+        $key = ($line -split '=', 2)[0]
+        if ($settings.ContainsKey($key)) { "$key=$($settings[$key])" }
+        elseif ($key -ne 'realname') { $line }
+    }
+    Set-Content -LiteralPath $config -Value $edited -Encoding UTF8
+    Invoke-Launcher @('Missing settings added','realname -','obscallsign -','vatsimcid -','startes -') @($prompt,'First-time setup')
+    Write-Host 'PASS launcher reports missing and invalid settings together'
+
+    $ready = (Get-Content -LiteralPath $config) -replace '^vatsimcid=.*','vatsimcid=1234567' -replace '^realname=.*','realname=Example Controller' -replace '^obscallsign=.*','obscallsign=AB_OBS' -replace '^startes=.*','startes=N'
+    Set-Content -LiteralPath $config -Value $ready -Encoding UTF8
+    $hash = (Get-FileHash -LiteralPath $config).Hash
+    Invoke-Launcher @($prompt,'EDGG, EDMM, EDWW, EXCXO',"Your input 'bad' was invalid") @('First-time setup','Check config.txt')
+    if ((Get-FileHash -LiteralPath $config).Hash -ne $hash) { throw 'Valid configuration changed.' }
+    Write-Host 'PASS launcher accepts corrected settings and reaches FIR prompt'
+} finally {
+    $env:TEMP = $oldTemp
+    Remove-Item -LiteralPath $root -Recurse -Force
+}
