@@ -38,6 +38,8 @@ Wiederhole diesen Schritt bei jedem AIRAC-Wechsel.
 
 ## Einstellungen in config.txt
 
+Jeder Startbildschirm zeigt den Pfad zur verwendeten `config.txt`. Änderungen gelten ab dem nächsten Start. Der Updater ergänzt fehlende Einträge und behält vorhandene Werte und Kommentare bei. Ältere Kommentare können daher vom aktuellen Stand abweichen.
+
 ### Pflichtfelder
 
 Ersetze alle vier Platzhalter. Für das Rating sind beispielsweise `vatsimrating=C3` und `vatsimrating=6` gleichwertig.
@@ -91,8 +93,6 @@ Diese drei Felder dürfen leer bleiben. Passwort und Hoppie-Code kannst du dann 
 | `usecustomfiles` | `N` | Dateien aus customfilesdir kopieren |
 | `delpackage` | `N` | ZIP-Datei nach der Installation löschen |
 | `startes` | `Y` | EuroScope nach erfolgreichem Update starten |
-
-Jeder Startbildschirm zeigt den Pfad zur verwendeten `config.txt`. Änderungen gelten ab dem nächsten Start. Der Updater ergänzt fehlende Einträge und behält vorhandene Werte und Kommentare bei. Ältere Kommentare können daher vom aktuellen Stand abweichen.
 
 ## Automatische Updates über GitHub
 

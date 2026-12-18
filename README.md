@@ -38,6 +38,8 @@ Repeat this step each cycle.
 
 ## Settings in config.txt
 
+Each startup screen shows the path to the active `config.txt`. Changes take effect on the next launch. The updater adds missing entries and preserves existing values and comments, so older comments may be out of date.
+
 ### Required fields
 
 Replace all four placeholders. For example, `vatsimrating=C3` and `vatsimrating=6` are equivalent.
@@ -91,8 +93,6 @@ Use `Y` to enable a feature or `N` to disable it. Keep the preset value if you d
 | `usecustomfiles` | `N` | Copy files from customfilesdir (Y/N) |
 | `delpackage` | `N` | Delete the ZIP after installation (Y/N) |
 | `startes` | `Y` | Start EuroScope after a successful update (Y/N) |
-
-Each startup screen shows the path to the active `config.txt`. Changes take effect on the next launch. The updater adds missing entries and preserves existing values and comments, so older comments may be out of date.
 
 ## GitHub self-updates
 
