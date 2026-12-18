@@ -1,6 +1,7 @@
 config.txt
 custom.ps1
 _Backups/
+backups/
 _Custom/
 *.zip
 *.log
