@@ -1,6 +1,6 @@
 # Roadmap
 
-The goal is to make each AIRAC update easy to repeat while keeping personal EuroScope settings intact.
+My goal is to make each AIRAC update easy to repeat while keeping personal EuroScope settings intact.
 
 ## Completed
 
@@ -10,11 +10,11 @@ The goal is to make each AIRAC update easy to repeat while keeping personal Euro
 
 ## Current priorities
 
-Stabilize the standalone PowerShell updater across all four supported packages. A key test is to run two consecutive AIRAC updates and verify that the controller’s saved preferences and customizations still apply after the second update.
+My current priority is to stabilize the standalone PowerShell updater across all four supported packages. A key test is to run two consecutive AIRAC updates and verify that the controller’s saved preferences and customizations still apply after the second update.
 
 ## Planned
 
-We aim to prototype an optional Windows GUI wrapper in the coming weeks, after the stability work. There is no public release date yet.
+I aim to prototype an optional Windows GUI wrapper in the coming weeks, after the stability work. There is no public release date yet.
 
 - **Set up once.** Read existing preferences from `config.txt` and let controllers edit common settings. Changing the observer callsign once should apply it to future cycles, whether the next update starts from the GUI or the script.
 - **Update with one click.** Reuse the saved settings for routine updates. Show progress and explain when a manual download or other action is needed.

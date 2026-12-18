@@ -5,6 +5,7 @@ This Windows utility installs fresh AeroNav packages for VATSIM controllers and 
 ## Contribution workflow
 
 - Use English for code, comments, commits, release notes and primary documentation. Keep the German README in sync.
+- Write in the first person singular when speaking for the sole maintainer.
 - Keep changes focused. Discuss architectural changes, new dependencies and compatibility breaks before implementation. Keep the PowerShell updater usable on its own. The planned [GUI wrapper](ROADMAP.md) should call the same PowerShell logic and save preferences in config.txt for subsequent updates.
 - Use a dedicated branch with a `feature/`, `fix/`, `docs/`, `refactor/` or `chore/` prefix. Open a pull request against `main`. Never push directly or force-push to `main`.
 
