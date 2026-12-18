@@ -86,6 +86,11 @@ if (-not $origRoot) {
                 Write-Host 'Press any key to close this window.'
                 [void][Console]::ReadKey($true)
             }
+            # Close run.bat's dedicated -NoExit host after setup, never an existing shell.
+            $launchArguments = [Environment]::GetCommandLineArgs()
+            if ($launchArguments -contains '-NoExit' -and $launchArguments -contains $scriptSource) {
+                [Environment]::Exit(0)
+            }
             exit 0
         }
         if ($LASTEXITCODE -eq 42) { continue } # Run the newly installed script.

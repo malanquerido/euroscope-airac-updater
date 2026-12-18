@@ -18,7 +18,7 @@ function Invoke-Launcher([string[]]$Expected, [string[]]$Forbidden) {
     $output = [IO.File]::ReadAllText($outFile)
     if ((Get-Item -LiteralPath $errFile).Length) { throw ([IO.File]::ReadAllText($errFile)) }
     foreach ($text in $Expected) {
-        if (!$output.Contains($text)) { throw "Missing launcher message: $text. Captured test output: $output" }
+        if (!$output.Contains($text)) { throw "Missing launcher message: $text" }
     }
     foreach ($text in $Forbidden) {
         if ($output.Contains($text)) { throw "Unexpected launcher message: $text" }
@@ -30,9 +30,12 @@ try {
     foreach ($file in 'update.ps1','run.bat') {
         Copy-Item (Join-Path $PSScriptRoot "../src/powershell/$file") $folder
     }
-    [IO.File]::WriteAllText((Join-Path $root 'input.txt'), '')
-    $prompt = 'Enter a ZIP filename or a FIR'
-    Invoke-Launcher @('First-time setup','config.txt','run.bat') @($prompt,'Check config.txt')
+    # A lingering -NoExit shell would execute this sentinel after setup.
+    Set-Content (Join-Path $root 'input.txt') 'Write-Host UNEXPECTED_SHELL' -Encoding ASCII
+    # Windows PowerShell suppresses the Read-Host label with redirected input.
+    # Verify the welcome banner and the response to the supplied FIR input.
+    $banner = 'EUROSCOPE AIRAC UPDATER'
+    Invoke-Launcher @('First-time setup','config.txt','run.bat') @($banner,'Check config.txt','UNEXPECTED_SHELL')
     if (!(Test-Path -LiteralPath $config -PathType Leaf)) { throw 'Missing config beside run.bat.' }
     Write-Host 'PASS launcher creates configuration and stops'
 
@@ -47,14 +50,14 @@ try {
         elseif ($key -ne 'realname') { $line }
     }
     Set-Content -LiteralPath $config -Value $edited -Encoding UTF8
-    Invoke-Launcher @('Missing settings added','realname -','obscallsign -','vatsimcid -','startes -') @($prompt,'First-time setup')
+    Invoke-Launcher @('Missing settings added','realname -','obscallsign -','vatsimcid -','startes -') @($banner,'First-time setup','UNEXPECTED_SHELL')
     Write-Host 'PASS launcher reports missing and invalid settings together'
 
     $ready = (Get-Content -LiteralPath $config) -replace '^vatsimcid=.*','vatsimcid=1234567' -replace '^realname=.*','realname=Example Controller' -replace '^obscallsign=.*','obscallsign=AB_OBS' -replace '^startes=.*','startes=N'
     Set-Content -LiteralPath $config -Value $ready -Encoding UTF8
     $hash = (Get-FileHash -LiteralPath $config).Hash
     Set-Content (Join-Path $root 'input.txt') 'bad' -Encoding ASCII
-    Invoke-Launcher @($prompt,'EDGG, EDMM, EDWW, EXCXO',"Your input 'bad' was invalid") @('First-time setup','Check config.txt')
+    Invoke-Launcher @($banner,"Your input 'bad' was invalid") @('First-time setup','Check config.txt')
     if ((Get-FileHash -LiteralPath $config).Hash -ne $hash) { throw 'Valid configuration changed.' }
     Write-Host 'PASS launcher accepts corrected settings and reaches FIR prompt'
 } finally {
