@@ -14,9 +14,11 @@ Never upload config.txt, private scripts, backups or credentials. Redact passwor
 2. Use Windows PowerShell 5.1 and Git. Visual Studio Code with the PowerShell extension is optional.
 3. Keep development separate from your live installation. Set `autoupdate=N` in your development config.txt to protect local edits. Use isolated test folders and backups.
 4. Write code and comments in English. Use descriptive names, preserve existing preferences and handle errors with actionable messages. Avoid hardcoded user paths and new dependencies.
-5. Add regression tests where practical. From the repository root run the following command.
+5. Add regression tests where practical. Run all three suites from the repository root.
 
 ```powershell
+.\tests\Configuration.ps1
+.\tests\Launcher.ps1
 .\tests\SelfUpdate.ps1
 ```
 

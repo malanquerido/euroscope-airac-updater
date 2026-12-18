@@ -83,7 +83,7 @@ if (-not $origRoot) {
         if ($LASTEXITCODE -eq 43) {
             # Keep setup instructions visible without starting another update.
             if (![Console]::IsInputRedirected) {
-                Write-Host 'Press any key to close this window.'
+                Write-Host '  Press any key to close this window.'
                 [void][Console]::ReadKey($true)
             }
             # Close run.bat's dedicated -NoExit host after setup, never an existing shell.
@@ -339,17 +339,61 @@ $configFile = Join-Path $origRoot 'config.txt'
 $customScript = Join-Path $origRoot 'custom.ps1'
 $customSample = Join-Path $origRoot 'custom-sample.ps1'
 
+function Write-UpdaterDivider {
+    Write-Host ("  " + ('-' * 73)) -ForegroundColor DarkGray
+    Write-Host ''
+}
+
+function Write-UpdaterHeader {
+    Write-Host ("`n" * 30) -NoNewline
+    $welcomeTitle = '  EUROSCOPE AIRAC UPDATER'
+    Write-Host ($welcomeTitle.PadRight(73 - $scriptversion.Length) + "$scriptversion  ") -ForegroundColor White -BackgroundColor DarkBlue -NoNewline
+    Write-Host ''
+    Write-Host '  brought to you by twitch.tv/malanquerido'
+    Write-Host ''
+    Write-UpdaterDivider
+}
+
+function Write-UpdaterWarning([string]$Message) {
+    Write-Host '  ' -NoNewline
+    Write-Host '[!]' -ForegroundColor Black -BackgroundColor DarkYellow -NoNewline
+    Write-Host " $Message"
+}
+
+function Write-FileLine($Before, $FileName, $After) {
+    Write-Host $Before -NoNewline
+    Write-Host " $FileName " -ForegroundColor Black -BackgroundColor Red -NoNewline
+    Write-Host $After
+}
+
+function Show-SetupScreen {
+    Write-UpdaterHeader
+    $title = if ($firstRun) { 'First-time setup - config.txt created' } else { 'Check config.txt' }
+    Write-Host "  $title" -ForegroundColor Cyan
+    Write-FileLine '  Open ' 'config.txt' ' in Notepad after closing this window.'
+    Write-Host "  $configFile" -ForegroundColor Gray
+    Write-Host ''
+    if ($firstRun) {
+        Write-Host '  1. Check packagedir, esdocsdir, esappdir and backupdir.'
+        Write-Host '  2. Set vatsimcid, realname and obscallsign. Check vatsimrating.'
+        Write-Host '     Leave vatsimpasswd and hoppiecode blank if unused.'
+    } else {
+        if ($addedMessage) { Write-Host "  $addedMessage" -ForegroundColor Yellow }
+        foreach ($issue in $issues) { Write-Host "  - $issue" }
+    }
+    Write-Host ''
+    Write-Host '  Save config.txt and double-click run.bat again.'
+    if ($firstRun) { Write-UpdaterWarning 'Keep config.txt private. Credentials are stored in plain text.' }
+    else { Write-UpdaterWarning 'No AIRAC files were changed.' }
+    Write-Host ''
+    Write-UpdaterDivider
+}
+
 # Configuration must be ready before any network request or installation.
-if (-not (Test-Path -LiteralPath $configFile -ErrorAction Stop)) {
+$firstRun = !(Test-Path -LiteralPath $configFile -ErrorAction Stop)
+if ($firstRun) {
     [IO.File]::WriteAllText($configFile, $defaultConfig + [Environment]::NewLine, [Text.Encoding]::UTF8)
-    Write-Host 'EuroScope AIRAC Updater - First-time setup' -ForegroundColor Cyan
-    Write-Host "Created $configFile"
-    Write-Host '1. Close this window and open config.txt in Notepad.'
-    Write-Host '2. Check packagedir, esdocsdir, esappdir and backupdir.'
-    Write-Host '3. Set vatsimcid, realname and obscallsign. Check vatsimrating.'
-    Write-Host '   Leave vatsimpasswd and hoppiecode blank if unused.'
-    Write-Host '4. Save config.txt and double-click run.bat again.'
-    Write-Host 'Keep config.txt private. Credentials are stored in plain text.' -ForegroundColor Yellow
+    Show-SetupScreen
     exit 43
 }
 
@@ -380,6 +424,7 @@ foreach ($line in $lines) {
 
 # Walk the template in order. Insert after the preceding key or section heading.
 $position = 0
+$addedMessage = $null
 $added = [Collections.Generic.List[string]]::new()
 foreach ($templateLine in ($defaultConfig -split '\r?\n')) {
     if (!$templateLine) { continue }
@@ -412,7 +457,7 @@ if ($added.Count -and $issues.Count) {
     } finally {
         if ([IO.File]::Exists($stagedConfig)) { [IO.File]::Delete($stagedConfig) }
     }
-    Write-Host "Missing settings added to config.txt with defaults: $($added -join ', ')." -ForegroundColor Yellow
+    $addedMessage = "Missing settings added to config.txt with defaults: $($added -join ', ')."
 }
 
 foreach ($option in 'autoupdate','usesubdirs','usecustomfiles','delpackage','startes') {
@@ -456,12 +501,10 @@ if ($config.defaultserver -notmatch '^\S+$') { $issues.Add('defaultserver - ente
 if ($config.vatsimpasswd -eq 'PASSWORD') { $issues.Add('vatsimpasswd - replace the placeholder or leave blank.') }
 if ($config.hoppiecode -eq 'YOUR-HOPPIE-CODE') { $issues.Add('hoppiecode - replace the placeholder or leave blank.') }
 if ($issues.Count) {
-    Write-Host 'EuroScope AIRAC Updater - Check config.txt' -ForegroundColor Yellow
-    Write-Host "Open $configFile in Notepad."
-    foreach ($issue in $issues) { Write-Host "  - $issue" }
-    Write-Host 'Save config.txt and double-click run.bat again. No AIRAC files were changed.'
+    Show-SetupScreen
     exit 43
 }
+if ($addedMessage) { Write-Host $addedMessage -ForegroundColor Yellow }
 
 # UPDATE THIS SCRIPT BEFORE STARTING THE AIRAC UPDATE
 if ($config['autoupdate'] -eq 'Y') {
@@ -585,32 +628,17 @@ if (!(Test-Path -LiteralPath $esappdir)) { Stop-UpdateWithError 'EuroScope Appli
 if ($usecustomfiles.contains("Y") -and !(Test-Path -LiteralPath $customfilesdir)) { Stop-UpdateWithError 'Custom files directory not found. Please specify the directory in config.txt or disable custom files.' }
 
 # WELCOME SCREEN AND PROMPT FOR THE LATEST PACKAGE FILENAME OR FIR TO DOWNLOAD
-Write-Host ("`n" * 30) -NoNewline
-$welcomeTitle = '  EUROSCOPE AIRAC UPDATER'
-Write-Host ($welcomeTitle.PadRight(73 - $scriptversion.Length) + "$scriptversion  ") -ForegroundColor White -BackgroundColor DarkBlue
-Write-Host '  brought to you by twitch.tv/malanquerido'
-Write-Host ''
-Write-Host ("  " + ('-' * 73)) -ForegroundColor DarkGray
-Write-Host ''
+Write-UpdaterHeader
 Write-Host '  This script backs up your existing AIRAC files, installs the newest'
 Write-Host '  package, and applies your EuroScope settings. Before continuing,'
-Write-Host '  set your paths and preferences in ' -NoNewline
-Write-Host ' config.txt ' -ForegroundColor Black -BackgroundColor Red -NoNewline
-Write-Host '.'
+Write-FileLine '  set your paths and preferences in ' 'config.txt' '.'
 Write-Host ''
-Write-Host '  For further profile and plugin tweaks, also see ' -NoNewline
-Write-Host ' custom-sample.ps1 ' -ForegroundColor Black -BackgroundColor Red -NoNewline
-Write-Host '.'
-Write-Host '  Copy it to ' -NoNewline
-Write-Host ' custom.ps1 ' -ForegroundColor Black -BackgroundColor Red -NoNewline
-Write-Host ' beside run.bat and edit it to suit your setup.'
+Write-FileLine '  For further profile and plugin tweaks, also see ' 'custom-sample.ps1' '.'
+Write-FileLine '  Copy it to ' 'custom.ps1' ' beside run.bat and edit it to suit your setup.'
 Write-Host ''
-Write-Host '  ' -NoNewline
-Write-Host '[!]' -ForegroundColor Black -BackgroundColor DarkYellow -NoNewline
-Write-Host ' EuroScope MUST NOT be started before the update is completed.'
+Write-UpdaterWarning 'EuroScope MUST NOT be started before the update is completed.'
 Write-Host ''
-Write-Host ("  " + ('-' * 73)) -ForegroundColor DarkGray
-Write-Host ''
+Write-UpdaterDivider
 $packagename = Read-Host -Prompt "Enter a ZIP filename or a FIR to update (EDGG, EDMM, EDWW, EXCXO).`n> "
 $packagename = "$packagename".Trim()
 

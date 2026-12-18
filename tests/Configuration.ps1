@@ -16,7 +16,7 @@ function Invoke-Setup([int]$expected) {
 }
 New-Item -ItemType Directory -Path $root | Out-Null
 try {
-    $defaults = $source.Substring($source.IndexOf('$defaultConfig ='), $source.IndexOf('# SET VERSION') - $source.IndexOf('$defaultConfig ='))
+    $defaults = $source.Substring($source.IndexOf('$defaultConfig ='), $source.IndexOf('# HELPER FUNCTION FOR HOST WRITES') - $source.IndexOf('$defaultConfig ='))
     $start = $source.IndexOf('$configFile =')
     $init = $source.Substring($start, $source.IndexOf('# UPDATE THIS SCRIPT BEFORE') - $start)
     Set-Content -LiteralPath $check -Value ($defaults + $init + @'

@@ -25,8 +25,6 @@ function Invoke-WebRequest($Uri, [switch]$UseBasicParsing, $TimeoutSec, $OutFile
     Copy-Item $zip $OutFile
 }
 try {
-    & (Join-Path $PSScriptRoot 'Configuration.ps1')
-
     Set-Content $block ($source.Substring($start, $end-$start) + "`nexit 0")
     $payload = New-Item -ItemType Directory -Path (Join-Path $root 'payload')
     Set-Content "$payload/custom-sample.ps1" '# new sample'

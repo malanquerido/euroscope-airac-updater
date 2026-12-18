@@ -6,6 +6,19 @@ Install a fresh AeroNav package each AIRAC cycle without re-entering your VATSIM
 
 ![EuroScope AIRAC Updater asking for a ZIP filename or FIR (EDGG, EDMM, EDWW or EXCXO)](docs/images/airac-prompt.png)
 
+<details>
+<summary>First run · Set up config.txt</summary>
+
+![The updater creates config.txt and explains which paths and personal settings to check](docs/images/airac-first-run.png)
+
+</details>
+<details>
+<summary>Configuration errors · See what to correct</summary>
+
+![The updater restores realname and lists four settings to correct before restarting](docs/images/airac-config-errors.png)
+
+</details>
+
 ## First-time setup
 
 1. Close EuroScope and make a separate backup of your EuroScope data. The updater replaces previous backups for the same package. Keep EuroScope closed until the update finishes.

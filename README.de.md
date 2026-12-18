@@ -6,6 +6,19 @@ Mit diesem PowerShell-Skript für Windows kannst du bei jedem AIRAC-Wechsel das 
 
 ![EuroScope AIRAC Updater bei der Eingabe eines ZIP-Dateinamens oder einer FIR (EDGG, EDMM, EDWW oder EXCXO)](docs/images/airac-prompt.png)
 
+<details>
+<summary>Erster Start · config.txt einrichten</summary>
+
+![Der Updater erstellt config.txt und zeigt, welche Pfade und persönlichen Angaben zu prüfen sind](docs/images/airac-first-run.png)
+
+</details>
+<details>
+<summary>Konfigurationsfehler · Hinweise zur Korrektur</summary>
+
+![Der Updater ergänzt realname und nennt vier Einstellungen, die vor dem Neustart zu korrigieren sind](docs/images/airac-config-errors.png)
+
+</details>
+
 ## Einmalige Einrichtung
 
 1. Schließe EuroScope und sichere deine EuroScope-Daten zusätzlich an einem separaten Ort. Der Updater ersetzt frühere Sicherungen desselben Pakets. Lass EuroScope geschlossen, bis das Update abgeschlossen ist.
