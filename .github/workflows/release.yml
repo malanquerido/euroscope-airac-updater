@@ -1,8 +1,6 @@
-name: Test and release
+name: Release
 on:
-  pull_request:
   push:
-    branches: [main]
     tags: ['v*']
 
 permissions:
@@ -10,9 +8,10 @@ permissions:
 
 jobs:
   test:
+    name: Windows PowerShell Tests
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Test with Windows PowerShell
@@ -23,6 +22,7 @@ jobs:
           exit 0
 
   release:
+    name: Build and Publish
     if: >-
       github.repository == 'malanquerido/euroscope-airac-updater' &&
       github.event_name == 'push' && github.event.created && !github.event.deleted &&
@@ -33,7 +33,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
           fetch-depth: 0

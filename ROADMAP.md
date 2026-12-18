@@ -15,7 +15,7 @@ Completed items describe shipped functionality. Open items are proposals without
 - [ ] Expand regression tests for configuration migration, backups, restoration and interrupted updates.
 - [ ] Validate configuration values and improve errors and diagnostic logging without exposing credentials.
 - [ ] Evaluate Windows credential storage and test different Windows and OneDrive setups.
-- [ ] Update deprecated GitHub Actions dependencies.
+- [x] Update actions/checkout to v6.
 
 ## 3. PowerShell improvements
 

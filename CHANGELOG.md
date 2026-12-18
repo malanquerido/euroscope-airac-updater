@@ -11,6 +11,7 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions use 
 ### Changed
 
 - Exclude local backups/ directories from version control.
+- Run CI on pull requests and main pushes. Run release tests and publishing separately on version tags.
 - Restrict automated publishing to owner-triggered release tags on commits from main.
 
 ## [v20261218-47] - 2026-12-18

@@ -12,8 +12,8 @@ This Windows utility installs fresh AeroNav packages for VATSIM controllers and 
 
 ## Protect main
 
-- Before merging, verify that the PR is up to date with `main` and that the GitHub Actions check named `test` passed on the latest revision. Update the branch and wait for a fresh result if the base changes.
-- Keep the `test` job in .github/workflows/release.yml running on every pull request. Coordinate any rename with the required check in GitHub settings. The `release` job is expected to skip pull requests.
+- Before merging, verify that the PR is up to date with `main` and that the GitHub Actions check named `Windows PowerShell Tests` passed on the latest revision. Update the branch and wait for a fresh result if the base changes.
+- Keep the `Windows PowerShell Tests` job in .github/workflows/ci.yml running on every pull request. Coordinate any rename with the required check in GitHub settings. The Release workflow independently tests version tags before publishing.
 - The intended ruleset requires a PR with zero mandatory reviewer approvals, blocks force pushes and deletion, and has no bypass actors. GitHub's review count is independent of the maintainer's explicit authorization for an agent to merge.
 
 ## Implementation and verification

@@ -24,6 +24,6 @@ Never upload config.txt, private scripts, backups or credentials. Redact passwor
 
 Open an English pull request from your fork against main. Explain what changed, how you tested it and any migration steps. Update both READMEs and the Unreleased section of the [changelog](CHANGELOG.md) when relevant.
 
-Before merging, the branch must be up to date with `main` and the GitHub Actions `test` check must pass. If GitHub shows that your branch is behind, update it and wait for the new test result. The `release` job skips pull requests by design.
+Before merging, the branch must be up to date with `main` and the GitHub Actions `Windows PowerShell Tests` check must pass. If GitHub shows that your branch is behind, update it and wait for the new test result. The separate Release workflow runs only on version tags.
 
 The owner, malanquerido, controls merges and releases. Leave version increments and tags to the maintainer. A merged change can ship in a later release.

@@ -28,7 +28,7 @@ Describe tests performed and any remaining manual checks.
 
 ## Before merge
 
-Keep this branch up to date with `main` and wait for the GitHub Actions `test` check to pass. The `release` job normally skips pull requests.
+Keep this branch up to date with `main` and wait for the GitHub Actions `Windows PowerShell Tests` check to pass. Release runs only on version tags.
 
 ## Migration
 
