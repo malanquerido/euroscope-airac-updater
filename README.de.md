@@ -40,6 +40,8 @@ Wiederhole diesen Schritt bei jedem AIRAC-Wechsel.
 
 Jeder Startbildschirm zeigt den Pfad zur verwendeten `config.txt`. Änderungen gelten ab dem nächsten Start. Der Updater ergänzt fehlende Einträge und behält vorhandene Werte und Kommentare bei. Ältere Kommentare können daher vom aktuellen Stand abweichen.
 
+**Du nutzt den Updater bereits?** Behalte `config.txt` und `custom.ps1`. Ersetze die Ratingwerte `0` oder `5` durch dein tatsächliches Rating. Lösche die alten Platzhalter `PASSWORD` und `YOUR-HOPPIE-CODE` oder trage deine eigenen Werte ein.
+
 ### Pflichtfelder
 
 Ersetze alle vier Platzhalter. Für das Rating sind beispielsweise `vatsimrating=C3` und `vatsimrating=6` gleichwertig.
@@ -57,7 +59,7 @@ Behalte die Vorgaben bei, wenn sie zu deiner Installation passen. Der Updater tr
 
 - Die Ordner `packagedir`, `esdocsdir` und `esappdir` müssen existieren.
 - Bei `startes=Y` muss der Ordner `esappdir` die Datei `EuroScope.exe` enthalten.
-- Der Updater legt den Ordner `backupdir` bei Bedarf an.
+- Der Updater legt `backupdir` bei Bedarf an. Wähle dafür einen eigenen Ordner außerhalb des zu aktualisierenden Pakets.
 - Der Ordner `customfilesdir` muss nur bei `usecustomfiles=Y` existieren.
 - Lass `defaultserver` auf `AUTOMATIC` oder gib einen Servernamen ohne Leerzeichen ein.
 

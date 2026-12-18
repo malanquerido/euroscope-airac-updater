@@ -22,6 +22,10 @@ Never upload config.txt, private scripts, backups or credentials. Redact passwor
 .\tests\SelfUpdate.ps1
 ```
 
+## Configuration changes
+
+Use the template in `src/powershell/update.ps1` as the reference for setting names, defaults and descriptions. Copy each comment into the English settings table and translate it in the German table. Check validation, existing configurations, setup messages, examples and screenshots when changing an option.
+
 ## Pull requests
 
 Open an English pull request from your fork against main. Explain what changed, how you tested it and any migration steps. Update both READMEs and the Unreleased section of the [changelog](CHANGELOG.md) when relevant.

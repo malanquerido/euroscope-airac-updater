@@ -40,6 +40,8 @@ Repeat this step each cycle.
 
 Each startup screen shows the path to the active `config.txt`. Changes take effect on the next launch. The updater adds missing entries and preserves existing values and comments, so older comments may be out of date.
 
+**Upgrading an existing installation?** Keep `config.txt` and `custom.ps1`. Replace rating `0` or `5` with your actual rating. Clear the old `PASSWORD` and `YOUR-HOPPIE-CODE` placeholders or enter your own values.
+
 ### Required fields
 
 Replace all four placeholders. For example, `vatsimrating=C3` and `vatsimrating=6` are equivalent.
@@ -57,7 +59,7 @@ Keep the defaults if they match your setup. The updater fills in the full Window
 
 - The `packagedir`, `esdocsdir` and `esappdir` folders must exist.
 - With `startes=Y`, the `esappdir` folder must contain `EuroScope.exe`.
-- The updater creates the `backupdir` folder if needed.
+- The updater creates `backupdir` if needed. Use a dedicated folder outside the package being updated.
 - The `customfilesdir` folder only needs to exist when `usecustomfiles=Y`.
 - Keep `defaultserver` set to `AUTOMATIC` or enter a server name without spaces.
 

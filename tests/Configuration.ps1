@@ -29,6 +29,20 @@ exit 0
     Assert-Setup ($message -match 'First-time setup' -and $message -match 'run.bat') 'First-run instructions missing.'
     $template = Get-Content -LiteralPath $path
     Assert-Setup ($template -match '^autoupdate=Y') 'Self-update default missing.'
+    # Keep both reference tables aligned with the actual template.
+    foreach ($doc in 'README.md','README.de.md') {
+        $rows = Get-Content (Join-Path $PSScriptRoot "../$doc") | Where-Object { $_ -match '^\| `\w+` \|' }
+        $entries = $template -match '^\w+='
+        Assert-Setup ($rows.Count -eq $entries.Count) "Unexpected setting count in $doc."
+        foreach ($entry in $entries) {
+            $name = ($entry -split '=', 2)[0]
+            $row = @($rows | Where-Object { $_.StartsWith('| `' + $name + '` |') })
+            Assert-Setup ($row.Count -eq 1) "Missing or duplicate $name in $doc."
+            if ($doc -eq 'README.md') {
+                Assert-Setup ($row[0].EndsWith(' | ' + ($entry -split '\t# ',2)[1] + ' |')) "Stale comment for $name."
+            }
+        }
+    }
     $message = Invoke-Setup 43
     foreach ($key in 'vatsimcid','realname','obscallsign','vatsimrating') {
         Assert-Setup ($message -match $key) "Missing placeholder warning for $key."
@@ -86,6 +100,14 @@ exit 0
         $message = Invoke-Setup 43
         Assert-Setup ($message -match "$key -") "Blank $key was accepted."
     }
+    foreach ($line in 'backupdir=relative', "backupdir=$root", 'frsscturl=https://example.org/file.txt',
+                      'defaultserver=two words', 'vatsimrating=5', 'packagedir=', 'esdocsdir=', 'esappdir=') {
+        $key = ($line -split '=')[0]
+        Set-Content -LiteralPath $path -Value ($merged -replace "^$key=.*", $line) -Encoding UTF8
+        $message = Invoke-Setup 43
+        Assert-Setup ($message -match "$key -") "Missing validation for $key."
+    }
+    Write-Host 'PASS paths, ZIP URL, server and unused rating'
     $legacy = $merged -replace '^vatsimpasswd=.*','vatsimpasswd=PASSWORD' -replace '^hoppiecode=.*','hoppiecode=YOUR-HOPPIE-CODE'
     Set-Content -LiteralPath $path -Value $legacy -Encoding UTF8
     $message = Invoke-Setup 43
@@ -96,6 +118,29 @@ exit 0
     Assert-Setup ($message -match 'duplicate' -and $message -match 'name=value') 'Malformed input ignored.'
     Assert-Setup ((Get-FileHash -LiteralPath $path).Hash -eq $hash) 'Ambiguous file was rewritten.'
     Write-Host 'PASS switch validation, blank required fields, legacy placeholders and ambiguous input'
+
+    # Exercise the actual backup block with disposable folders only.
+    $start = $source.IndexOf('# Keep backup and package paths')
+    $backup = [scriptblock]::Create($source.Substring($start, $source.IndexOf('# EXTRACT THE LATEST PACKAGE') - $start))
+    function Write-HostClean {}
+    function Stop-UpdateWithError($message) { throw $message }
+    $packagefir = 'EDGG'
+    $packagefile = Join-Path $root 'input.zip'
+    foreach ($usesubdirs in 'Y','N') {
+        $docsPath = Join-Path $root "Docs $usesubdirs"
+        $data = New-Item -ItemType Directory -Path (Join-Path $docsPath 'EDGG') -Force
+        Set-Content (Join-Path $data.FullName 'old.txt') 'original'
+        Set-Content (Join-Path $docsPath 'EDGG.prf') 'profile'
+        $backupPath = Join-Path $data.FullName 'nested'
+        $blocked = $false
+        try { & $backup } catch { $blocked = $_.Exception.Message -like 'Check backupdir*' }
+        Assert-Setup ($blocked -and (Test-Path $data.FullName)) 'Overlapping backup was accepted.'
+        $backupPath = Join-Path $docsPath '_Backups'
+        & $backup
+        Assert-Setup ((Get-Content (Join-Path $backupPath 'EDGG/old.txt')) -eq 'original') 'Package backup missing.'
+        Assert-Setup ((Test-Path (Join-Path $backupPath 'EDGG.prf')) -eq ($usesubdirs -eq 'N')) 'Wrong backup layout.'
+    }
+    Write-Host 'PASS backup paths and package layouts'
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force
 }

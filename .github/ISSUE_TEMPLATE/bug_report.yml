@@ -9,7 +9,7 @@ body:
         **Never share your VATSIM password, Hoppie code or config.txt.** Hide personal paths and credentials in screenshots and logs before posting.
   - type: input
     id: updater
-    attributes: {label: Updater version, placeholder: v20261218-47}
+    attributes: {label: Updater version, placeholder: v20261218-48}
     validations: {required: true}
   - type: dropdown
     id: windows

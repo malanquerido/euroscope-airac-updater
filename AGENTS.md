@@ -27,7 +27,7 @@ This Windows utility installs fresh AeroNav packages for VATSIM controllers and 
 - Preserve config.txt, custom.ps1 and existing preferences. Add defaults for missing settings only. Validate downloads before installation.
 - Never commit credentials, private settings, backups or AIRAC packages. Keep sensitive data out of logs, errors and issue reports.
 - Run all three PowerShell suites listed in CONTRIBUTING.md in isolated directories with mocked network responses. Use a real EuroScope installation only with explicit permission. Report test coverage and any remaining Windows checks.
-- Use lowercase `vatger` for the community name. Keep README.md and README.de.md in sync. Record user-facing changes under Unreleased in CHANGELOG.md and agreed plans in ROADMAP.md.
+- Use lowercase `vatger` for the community name. For every configuration change, keep the template comments, defaults, validation, setup prompts and both README tables in sync. Use the exact English comments in README.md and translate them in README.de.md. Record user-facing changes under Unreleased in CHANGELOG.md and agreed plans in ROADMAP.md.
 
 ## Releases
 

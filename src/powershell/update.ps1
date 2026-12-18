@@ -42,7 +42,7 @@ $defaultConfig = $(foreach ($line in $template) {
 ######################################################################## #>
 
 # SET VERSION
-$scriptversion = 	"v20261218-47" 	# TO BE INCREMENTED BY DEVELOPER ON EVERY SCRIPT UPDATE
+$scriptversion = "v20261218-48"  # Must match the release tag.
 $compatibleairac =	"2603"			# TO BE INCREMENTED BY DEVELOPER ON SIGNIFICANT SCRIPT CHANGES
 
 # HELPER FUNCTION FOR HOST WRITES
@@ -499,7 +499,9 @@ if ($config.startes -eq 'Y' -and [IO.Directory]::Exists($config.esappdir) -and
 try {
     $backupPath = [IO.Path]::GetFullPath($config.backupdir)
     $docsPath = if ($config.esdocsdir) { [IO.Path]::GetFullPath($config.esdocsdir) }
-    if (![IO.Path]::IsPathRooted($config.backupdir) -or [IO.File]::Exists($backupPath) -or
+    $rootPath = [IO.Path]::GetPathRoot($config.backupdir)
+    if (!$rootPath -or ([IO.Path]::DirectorySeparatorChar -eq '\' -and $rootPath.Length -lt 3) -or
+        $backupPath -eq [IO.Path]::GetPathRoot($backupPath) -or [IO.File]::Exists($backupPath) -or
         ($docsPath -and $backupPath.TrimEnd('\','/') -eq $docsPath.TrimEnd('\','/'))) {
         throw 'Invalid backup path'
     }
@@ -535,7 +537,7 @@ if ($issues.Count) {
 if ($addedMessage) { Write-Host $addedMessage -ForegroundColor Yellow }
 
 # UPDATE THIS SCRIPT BEFORE STARTING THE AIRAC UPDATE
-if ($config['autoupdate'] -eq 'Y') {
+if ($config.autoupdate -eq 'Y') {
     $updateDirectory = $null
     try {
         $repository = 'malanquerido/euroscope-airac-updater'
@@ -628,32 +630,30 @@ if ($config['autoupdate'] -eq 'Y') {
     }
 }
 
-# SET NEEDED VARIABLES
-$packagedir		= if ($config['packagedir']) { $config['packagedir'] } else { "$($env:USERPROFILE)\Downloads" }
-$esdocsdir		= if ($config['esdocsdir']) { $config['esdocsdir'] } else { "$($env:USERPROFILE)\AppData\Roaming\EuroScope" }
-$esappdir		= if ($config['esappdir']) { $config['esappdir'] } else { "$(${env:PROGRAMFILES(X86)})\EuroScope" }
-$backupdir		= if ($config['backupdir']) { $config['backupdir'] } else { "$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Backups" }
-$customfilesdir	= if ($config['customfilesdir']) { $config['customfilesdir'] } else { "$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Custom" }
-$frsscturl		= if ($config['frsscturl']) { $config['frsscturl'] } else { "" }
-$vatsimcid		= if ($config['vatsimcid']) { $config['vatsimcid'] } else { "YOUR VATSIM ID" }
-$vatsimpasswd	= if ($config['vatsimpasswd']) { $config['vatsimpasswd'] } else { "" }
-$vatsimrating	= $config.vatsimrating
-$defaultserver	= if ($config['defaultserver']) { $config['defaultserver'] } else { "AUTOMATIC" }
-$obscallsign	= if ($config['obscallsign']) { $config['obscallsign'] } else { "XX_OBS" }
-$realname		= if ($config['realname']) { $config['realname'] } else { "YOUR NAME" }
-$hoppiecode		= if ($config['hoppiecode']) { $config['hoppiecode'] } else { "" }
-
-# SET SCRIPT OPTIONS
-$usesubdirs		= if ($config['usesubdirs']) { $config['usesubdirs'] } else { "N" }
-$usecustomfiles	= if ($config['usecustomfiles']) { $config['usecustomfiles'] } else { "N" }
-$delpackage		= if ($config['delpackage']) { $config['delpackage'] } else { "N" }
-$startes		= if ($config['startes']) { $config['startes'] } else { "Y" }
+# SET NEEDED VARIABLES from the validated configuration only.
+$packagedir = $config.packagedir
+$esdocsdir = $config.esdocsdir
+$esappdir = $config.esappdir
+$backupdir = $config.backupdir
+$customfilesdir = $config.customfilesdir
+$frsscturl = $config.frsscturl
+$vatsimcid = $config.vatsimcid
+$vatsimpasswd = $config.vatsimpasswd
+$vatsimrating = $config.vatsimrating
+$defaultserver = $config.defaultserver
+$obscallsign = $config.obscallsign
+$realname = $config.realname
+$hoppiecode = $config.hoppiecode
+$usesubdirs = $config.usesubdirs
+$usecustomfiles = $config.usecustomfiles
+$delpackage = $config.delpackage
+$startes = $config.startes
 
 # CHECK IF EUROSCOPE IS RUNNING AND INSTALLATION DIRECTORIES EXIST
 if (Get-Process 'euroscope' -ErrorAction SilentlyContinue) { Stop-UpdateWithError 'EuroScope seems to be running. Please close before updating your AIRAC.' }
 if (!(Test-Path -LiteralPath $esdocsdir)) { Stop-UpdateWithError 'EuroScope Documents directory not found. Please specify the directory in config.txt.' }
 if (!(Test-Path -LiteralPath $esappdir)) { Stop-UpdateWithError 'EuroScope Application directory not found. Please specify the directory in config.txt.' }
-if ($usecustomfiles.contains("Y") -and !(Test-Path -LiteralPath $customfilesdir)) { Stop-UpdateWithError 'Custom files directory not found. Please specify the directory in config.txt or disable custom files.' }
+if ($usecustomfiles -eq "Y" -and !(Test-Path -LiteralPath $customfilesdir)) { Stop-UpdateWithError 'Custom files directory not found. Please specify the directory in config.txt or disable custom files.' }
 
 # WELCOME SCREEN AND PROMPT FOR THE LATEST PACKAGE FILENAME OR FIR TO DOWNLOAD
 Write-UpdaterHeader 'AIRAC update' 'This update uses the settings saved in' '.'
@@ -682,7 +682,8 @@ if (@('EDGG', 'EDMM', 'EDWW', 'EXCXO') -contains $packagename) {
     }
 }
 $packagename = $packagename -replace '\.zip$', ''
-if ($packagename.Length -lt 11) {
+if ($packagename.Length -lt 15 -or $packagename -notmatch '^[A-Z0-9]{4}' -or
+    $packagename -match '[\\/:*?]' -or $packagename.Substring($packagename.Length-11, 4) -notmatch '^[0-9]{4}$') {
     Stop-UpdateWithError "Your input '$packagename' was invalid. Please try again."
 }
 $packagefile = Join-Path $packagedir "$packagename.zip"
@@ -695,37 +696,49 @@ if (($packagename).Substring(0, 5) -Eq "EXCXO") {
 }
 $packageairac = ($packagename).Substring($packagename.Length-11, 4)
 
-# CHECK IF SUBDIRECTORIES SHALL BE USED
-if ($usesubdirs.contains("Y")) {
-	$esdocsdir = "$esdocsdir\$packagefir"
-	if (!(Test-Path -Path $esdocsdir)) { New-Item -ItemType Directory -Path "$esdocsdir" }
-}
-
-# TEST IF NECESSARY FILES EXIST AND AIRAC COMPATIBLE, THEN RESET ERROR COUNT FOR DEBUGGING
-if (!(Test-Path -Path $packagefile)) { Stop-UpdateWithError 'Package not found. Please download manually from https://files.aero-nav.com or check spelling.' }
-if ($packageairac -Lt $compatibleairac) { Stop-UpdateWithError "AIRAC $packageairac is not compatible. Please download the latest package from https://files.aero-nav.com." }
+# Check the package and both paths before touching existing files.
+if (!(Test-Path -LiteralPath $packagefile -PathType Leaf)) { Stop-UpdateWithError 'Package not found. Please download manually from https://files.aero-nav.com or check spelling.' }
+if ($packageairac -lt $compatibleairac) { Stop-UpdateWithError "AIRAC $packageairac is not compatible. Please download the latest package from https://files.aero-nav.com." }
 $error.Clear()
 
-# BACKUP OLD $packagefir DIRECTORY WITH PRIOR DELETION OF THE LAST BACKUP
-Write-HostClean "Creating backup ..."; Start-Sleep -Seconds 1
-if (!(Test-Path -Path $backupdir)) { New-Item -ItemType Directory -Path "$backupdir" }
-if ($usesubdirs.contains("Y")) {
-	if (Test-Path -Path "$backupdir\$packagefir") { Remove-Item "$backupdir\$packagefir" -Recurse -Force }
-	Copy-Item -Path $esdocsdir -Destination "$backupdir\$packagefir" -Recurse
-} else {
-	Remove-Item "$backupdir\$packagefir*" -Recurse -Force
-	Copy-Item -Path "$esdocsdir\$packagefir*" -Destination "$backupdir" -Recurse
+# Keep backup and package paths separate in both folder layouts.
+$filter = if ($usesubdirs -eq 'Y') { $packagefir } else { "$packagefir*" }
+function Test-PackagePath($Parent, $Path) {
+    $prefix = Join-Path $Parent $packagefir
+    if ($usesubdirs -eq 'Y') {
+        $prefix += [IO.Path]::DirectorySeparatorChar
+        $Path += [IO.Path]::DirectorySeparatorChar
+    }
+    return $Path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)
+}
+if ((Test-PackagePath $docsPath $backupPath) -or (Test-PackagePath $backupPath $docsPath)) {
+    Stop-UpdateWithError 'Check backupdir and esdocsdir in config.txt. Keep backups outside the package being updated.'
 }
 
-# DELETE OLD $packagefir DIRECTORY AND $packagefir FILES IN ES DIRECTORY
-Write-HostClean "Deleting old package files ..."; if ($usesubdirs.contains("Y")) { Remove-Item "$esdocsdir" -Recurse -Force } else { Remove-Item "$esdocsdir\$packagefir*" -Recurse -Force }
+# Never remove the input archive as part of a package or backup cleanup.
+if ((Test-PackagePath $docsPath $packagefile) -or (Test-PackagePath $backupPath $packagefile)) {
+    Stop-UpdateWithError 'Move the ZIP outside the package and backup folders and check packagedir.'
+}
+
+# Stop on backup errors before removing any installed files.
+$current = @(Get-ChildItem -LiteralPath $docsPath -Filter $filter -Force -ErrorAction Stop)
+if ($current.Count) {
+    Write-HostClean 'Creating backup ...'
+    [IO.Directory]::CreateDirectory($backupPath) | Out-Null
+    $previous = @(Get-ChildItem -LiteralPath $backupPath -Filter $filter -Force -ErrorAction Stop)
+    if ($previous.Count) { Remove-Item -LiteralPath $previous.FullName -Recurse -Force -ErrorAction Stop }
+    Copy-Item -LiteralPath $current.FullName -Destination $backupPath -Recurse -Force -ErrorAction Stop
+    Write-HostClean 'Deleting old package files ...'
+    Remove-Item -LiteralPath $current.FullName -Recurse -Force -ErrorAction Stop
+}
+if ($usesubdirs -eq 'Y') { $esdocsdir = Join-Path $docsPath $packagefir }
 
 # EXTRACT THE LATEST PACKAGE TO ES DIRECTORY
 Write-HostClean "Extracting package ..."
 Expand-Archive -LiteralPath $packagefile -DestinationPath $esdocsdir -Force -ErrorAction Stop
 
 # RENAME PROFILE FILES TO MATCH FIR PREFIX, IF NO SUBDIRECTORIES ARE USED
-if (-not $usesubdirs.contains("Y")) {
+if ($usesubdirs -ne "Y") {
 	Write-HostClean "Renaming profile files (if applicable) ..."; Start-Sleep -Seconds 1
 	if ($packagename.contains("EDGG")) {} # FOR PACKAGES ARE ALREADY IN CORRECT FORMAT
 	if ($packagename.contains("BIRD")) { # FOR BIRD PACKAGE
@@ -754,7 +767,7 @@ Write-HostClean "Setting observer callsign ..."
 Get-ChildItem "$esdocsdir\$packagefir\Settings" -Include *Profil*.txt -Recurse | ForEach-Object { (Get-Content $_) -Replace 'PROFILE:.+_OBS:',"PROFILE:${obscallsign}:" | Set-Content $_ }
 
 # CHANGE PROFILES: SET VATSIM CREDENTIALS
-if ($usesubdirs.contains("Y")) {
+if ($usesubdirs -eq "Y") {
 	Write-HostClean "Setting VCCS settings ..."
 	Get-ChildItem "$esdocsdir" -Filter *.prf | ForEach-Object { (Get-Content $_.FullName).Replace("TeamSpeakVccs`tTs3NickName`tYOUR ID", "TeamSpeakVccs`tTs3NickName`t$vatsimcid") | Set-Content $_.FullName }
 	Write-HostClean "Preparing LastSession data (VATSIM credentials, etc.) ..."; Start-Sleep -Seconds 1
@@ -888,8 +901,8 @@ SHOWC:1" `
 }
 
 # COPY CUSTOM FILES
-if ($usecustomfiles.contains("Y")) { Write-HostClean "Copying custom files ..."; Start-Sleep -Seconds 1
-	if ($usesubdirs.contains("Y")) {
+if ($usecustomfiles -eq "Y") { Write-HostClean "Copying custom files ..."; Start-Sleep -Seconds 1
+	if ($usesubdirs -eq "Y") {
 		Copy-Item -Path "$customfilesdir\*" -Destination (Split-Path $esdocsdir -Parent) -Recurse -Force
 	} else {
 		Copy-Item -Path "$customfilesdir\*" -Destination $esdocsdir -Recurse -Force
@@ -897,7 +910,7 @@ if ($usecustomfiles.contains("Y")) { Write-HostClean "Copying custom files ...";
 }
 
 # REMOVE ARCHIVE
-if ($delpackage.contains("Y")) { Write-HostClean "Removing package ..."; Remove-Item $packagefile -Force }
+if ($delpackage -eq "Y") { Write-HostClean "Removing package ..."; Remove-Item -LiteralPath $packagefile -Force }
 
 # CLEANUP TEMP COPY IF RUNNING FROM TEMP
 Write-HostClean "Removing temporary files ..."

@@ -4,24 +4,28 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions use 
 
 ## [Unreleased]
 
+## [v20261218-48] - 2026-12-18
+
 ### Added
 
-- Press Enter during setup or configuration errors to open config.txt in Notepad and exit, or Esc to edit manually.
-- A controller rating is required. Replace the placeholder `0` even in existing configurations. Enter S1, S2, S3, C1 or C3, or the corresponding EuroScope profile number.
-- First-run setup creates config.txt and stops with editing instructions. Later runs report missing and invalid settings together and insert missing options in template order.
-- Development guidelines, a roadmap, issue forms and a pull request template.
-- Matching setup, configuration error and FIR selection screens with screenshots in both READMEs.
-
-### Fixed
-
-- Removed a repeated word and made filename highlighting consistent on the welcome screen.
+- First launch creates `config.txt` beside `run.bat`. Press Enter to open it in Notepad or Esc to edit manually. Save and restart the updater.
+- Setup lists configuration problems together before checking for updates or installing a package. Missing entries are inserted in template order while preserving existing preferences and comments.
+- All three startup screens show the active configuration path. Both READMEs include screenshots and a reference for all 18 settings.
 
 ### Changed
 
-- Show the active config.txt path on all three startup screens. Align generated comments and explain required fields, rating codes and optional credentials.
-- Exclude local backups/ directories from version control.
-- Run CI on pull requests and main pushes. Run release tests and publishing separately on version tags.
-- Restrict automated publishing to owner-triggered release tags on commits from main.
+- Enter a controller rating as S1, S2, S3, C1 or C3, or use the corresponding EuroScope number (1, 2, 3, 4 or 6). Profiles receive a numeric value.
+- New configurations leave the password and Hoppie code blank. Both are optional and stored in plain text if supplied.
+- Windows CI reports configuration, launcher and self-update results separately. Release tags run the same checks before publication.
+
+### Fixed
+
+- Stop before removing installed files when a backup fails or the backup and package paths overlap.
+- Use the validated configuration consistently, including the default for `usesubdirs`.
+
+### Migration
+
+Keep `config.txt` and `custom.ps1`. Check your CID, real name, observer callsign and rating. Replace rating `0` or unused `5` with your actual rating. Clear old `PASSWORD` and `YOUR-HOPPIE-CODE` placeholders or replace them with your own values.
 
 ## [v20261218-47] - 2026-12-18
 
@@ -51,5 +55,6 @@ Install the release ZIP manually or use the transitional update if available on 
 
 The last known version before the GitHub migration was v20261205-46. See the [original forum discussion](https://board.vatsim-germany.org/threads/tool-powershell-script-fuer-airac-update-mit-erhaltung-eigener-einstellungen.69729/) for background.
 
-[Unreleased]: https://github.com/malanquerido/euroscope-airac-updater/compare/v20261218-47...HEAD
+[Unreleased]: https://github.com/malanquerido/euroscope-airac-updater/compare/v20261218-48...HEAD
+[v20261218-48]: https://github.com/malanquerido/euroscope-airac-updater/releases/tag/v20261218-48
 [v20261218-47]: https://github.com/malanquerido/euroscope-airac-updater/releases/tag/v20261218-47

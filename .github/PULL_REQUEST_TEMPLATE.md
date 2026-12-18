@@ -22,6 +22,7 @@ Describe tests performed and any remaining manual checks.
 - [ ] Removed personal information and credentials.
 - [ ] Added or updated relevant tests where applicable.
 - [ ] Ran relevant tests successfully.
+- [ ] For settings changes, checked defaults, comments, validation and setup prompts against both README tables.
 - [ ] Updated English documentation where applicable.
 - [ ] Updated German documentation where applicable.
 - [ ] Updated CHANGELOG.md where applicable.
