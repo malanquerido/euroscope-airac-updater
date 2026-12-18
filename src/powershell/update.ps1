@@ -698,6 +698,8 @@ $packageairac = ($packagename).Substring($packagename.Length-11, 4)
 
 # Check the package and both paths before touching existing files.
 if (!(Test-Path -LiteralPath $packagefile -PathType Leaf)) { Stop-UpdateWithError 'Package not found. Please download manually from https://files.aero-nav.com or check spelling.' }
+Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
+if (!(Test-AeroNavZip $packagefile)) { Stop-UpdateWithError 'The package ZIP is empty or unreadable. Download it again.' }
 if ($packageairac -lt $compatibleairac) { Stop-UpdateWithError "AIRAC $packageairac is not compatible. Please download the latest package from https://files.aero-nav.com." }
 $error.Clear()
 
@@ -791,9 +793,17 @@ Get-ChildItem "$esdocsdir\$packagefir\Plugins\" TopSkyCPDLChoppieCode.txt -Recur
 # sweatbox-2.vatsim.net Sweatbox2 in ipaddr.txt
 
 # ADD ATISTYPE TO ATISMAKER URL TO EDGG PACKAGE
-if ($packagename.contains("EDGG")) {
-	Get-ChildItem "$esdocsdir\" -Include EDGG_*.prf -Recurse | ForEach-Object { (Get-Content $_) -Replace '&atistype=.{3}&',"&" -Replace '&depfreq=',"&atistype=&depfreq=" | Set-Content $_ }
-	Get-ChildItem "$esdocsdir\EDGG\Settings" -Include *_General.txt -Recurse | ForEach-Object { (Get-Content $_) -Replace '&atistype=.{3}&',"&" -Replace '&depfreq=',"&atistype=&depfreq=" | Set-Content $_ }
+if ($packagefir -eq 'EDGG') {
+    # Only update active profiles and settings. The data folder can contain backups.
+    $atisFiles = @(
+        Get-ChildItem -LiteralPath $esdocsdir -Filter 'EDGG*.prf' -File
+        Get-ChildItem -LiteralPath "$esdocsdir\EDGG\Settings" -Filter '*General.txt' -File -Recurse | Where-Object { $_.Name -match '(^|_)General\.txt$' }
+    )
+    foreach ($file in $atisFiles) {
+        if (!(Select-String -LiteralPath $file.FullName -SimpleMatch '&depfreq=' -Quiet)) { continue }
+        (Get-Content -LiteralPath $file.FullName) -replace '(?:&atistype=[^&\s]*)*&depfreq=', '&atistype=&depfreq=' |
+            Set-Content -LiteralPath $file.FullName
+    }
 }
 
 # RUN LOCAL CUSTOM PREFERENCES IF PRESENT
@@ -910,7 +920,7 @@ if ($usecustomfiles -eq "Y") { Write-HostClean "Copying custom files ..."; Start
 }
 
 # REMOVE ARCHIVE
-if ($delpackage -eq "Y") { Write-HostClean "Removing package ..."; Remove-Item -LiteralPath $packagefile -Force }
+if ($delpackage -eq "Y" -and $Error.Count -eq 0) { Write-HostClean "Removing package ..."; Remove-Item -LiteralPath $packagefile -Force }
 
 # CLEANUP TEMP COPY IF RUNNING FROM TEMP
 Write-HostClean "Removing temporary files ..."

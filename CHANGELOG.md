@@ -20,6 +20,8 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions use 
 
 ### Fixed
 
+- Apply the ATISMaker fix to current and older EDGG profile and settings filenames without modifying backups.
+- Reject unreadable or empty ZIP archives before backup and keep the package ZIP if installation reports errors.
 - Stop before removing installed files when a backup fails or the backup and package paths overlap.
 - Use the validated configuration consistently, including the default for `usesubdirs`.
 
