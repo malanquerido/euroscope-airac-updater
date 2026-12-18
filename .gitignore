@@ -1,0 +1,9 @@
+config.txt
+custom.ps1
+_Backups/
+_Custom/
+*.zip
+*.log
+dist/
+bin/
+obj/

@@ -1,0 +1,43 @@
+name: Test and release
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test with Windows PowerShell
+        shell: powershell
+        run: |
+          ./tests/SelfUpdate.ps1
+          # The simulated restart deliberately leaves LASTEXITCODE at 42.
+          exit 0
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify the release archive
+        shell: pwsh
+        run: ./Build-Release.ps1 -Tag $env:GITHUB_REF_NAME
+      - name: Publish the tested tag with its ZIP and checksum
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME dist/euroscope-airac-updater.zip dist/euroscope-airac-updater.zip.sha256 --verify-tag --generate-notes --title "EuroScope AIRAC Updater $env:GITHUB_REF_NAME"

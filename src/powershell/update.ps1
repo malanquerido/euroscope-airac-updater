@@ -1,0 +1,753 @@
+param([string]$origRoot)
+
+# SET VALUES FOR INITIAL RUN
+# ATTENTION: AFTER INITIAL RUN, CHANGE SETTINGS IN config.txt OR DELETE config.txt FOR AUTOMATIC CREATION FROM FOLLOWING VALUES
+$defaultConfig = @"
+# SET VARIABLES
+packagedir=$($env:USERPROFILE)\Downloads					# DIRECTORY WHERE DOWNLOADED PACKAGES ARE SAVED
+esdocsdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope				# EUROSCOPE DOCUMENTS DIRECTORY
+esappdir=$(${env:PROGRAMFILES(X86)})\EuroScope					# EUROSCOPE APPLICATION DIRECTORY
+backupdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Backups		# DESTINATION FOR BACKUPS OF PREVIOUS FILES
+customfilesdir=$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Custom		# SOURCE FOR CUSTOM FILES (OPTIONAL)
+frsscturl=									# URL TO FRS_SCT.zip (OPTIONAL)
+vatsimcid=VATSIM-ID								# YOUR VATSIM ID
+vatsimpasswd=PASSWORD								# YOUR VATSIM PASSWORD
+vatsimrating=1									# YOUR VATSIM CONTROLLER RATING (1 = S1, 2 = S2, 3 = S3, 4 = C1)
+defaultserver=AUTOMATIC								# DEFAULT VATSIM SERVER
+obscallsign=XX_OBS								# YOUR OBSERVER CALLSIGN
+realname=YOUR-NAME								# YOUR REAL NAME
+hoppiecode=YOUR-HOPPIE-CODE							# YOUR HOPPIE CODE
+
+# SET SCRIPT OPTIONS
+autoupdate=Y									# AUTOMATICALLY UPDATE THIS SCRIPT (Y = Yes, N = No)
+usesubdirs=Y									# USE SUBDIRECTORIES FOR PACKAGES (Y = Yes, N = No)
+usecustomfiles=N								# USE/COPY CUSTOM FILES (Y = Yes, N = No)
+delpackage=N									# DELETE ZIP-PACKAGE AFTER INSTALL? (Y = Yes, N = No)
+startes=Y									# START EUROSCOPE AFTER SUCCESSFUL AIRAC UPDATE? (Y = Yes, N = No)
+"@
+
+<# ########################################################################
+##############        BASE CODE OF THE SCRIPT FOLLOWS        ##############
+##############      PUT LOCAL PREFERENCES IN custom.ps1      ##############
+######################################################################## #>
+
+# SET VERSION
+$scriptversion = 	"v20261218-47" 	# TO BE INCREMENTED BY DEVELOPER ON EVERY SCRIPT UPDATE
+$compatibleairac =	"2603"			# TO BE INCREMENTED BY DEVELOPER ON SIGNIFICANT SCRIPT CHANGES
+
+# HELPER FUNCTION FOR HOST WRITES
+function Write-HostClean {
+    param([string]$Message, [int]$PaddingLines = 30, [ConsoleColor]$ForegroundColor)
+
+    $colors = @{}
+    if ($PSBoundParameters.ContainsKey('ForegroundColor')) { $colors.ForegroundColor = $ForegroundColor }
+    Write-Host (("`n" * $PaddingLines) + $Message + "`n`n") @colors
+}
+
+# HELPER FUNCTION TO CATCH ERRORS
+function Stop-UpdateWithError([string]$Message) {
+    if ($Message) { Write-HostClean $Message -PaddingLines 0 -ForegroundColor Yellow }
+    if ($origRoot) { exit 1 } # Let the launcher prompt for a restart.
+
+    if ([Console]::IsInputRedirected) {
+        # Override -NoExit only in the PowerShell process launched for this script.
+        $launchArguments = [Environment]::GetCommandLineArgs()
+        if ($launchArguments -contains '-NoExit' -and $launchArguments -contains $scriptSource) {
+            [Environment]::Exit(1)
+        }
+        exit 1
+    }
+    Write-HostClean 'Press any key to start over or close this window manually.' -PaddingLines 1
+    [void][Console]::ReadKey($true)
+}
+trap { Stop-UpdateWithError $_; break }
+
+# LAUNCH EACH ATTEMPT FROM LOCAL TEMP WHEN RUNNING FROM ONEDRIVE
+$scriptSource = $PSCommandPath
+$localCopy = Join-Path $env:TEMP "EuroScope_UpdateTemp_Run.ps1"
+if (-not $origRoot) {
+    # Keep using config.txt from the original directory.
+    $origRootValue = Split-Path $scriptSource -Parent
+    $runPath = if ($scriptSource -like '*OneDrive*') { $localCopy } else { $scriptSource }
+    while ($true) {
+        try {
+            if ($runPath -ne $scriptSource) {
+                [System.IO.File]::WriteAllBytes($runPath, [System.IO.File]::ReadAllBytes($scriptSource))
+            }
+            powershell.exe -ExecutionPolicy Bypass -File $runPath -origRoot $origRootValue
+        } catch {
+            Stop-UpdateWithError $_
+            continue
+        }
+        if ($LASTEXITCODE -eq 0) { exit 0 }
+        if ($LASTEXITCODE -eq 42) { continue } # Run the newly installed script.
+        Stop-UpdateWithError
+    }
+}
+
+# HELPER FUNCTIONS TO FIND AND DOWNLOAD THE LATEST PACKAGE IN TABLE ON AERONAV WEBSITE
+function Select-AeroNavPackage($Fir, $LabelPattern, $Rows, $RowType, $TextType) {
+    $pattern = "^ES\s+$Fir\s+$LabelPattern\s+(?<cycle>\d{4})\s*/\s*(?<revision>\d{1,2})\s+(?<version>\d{1,4})\s+(?<released>\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})(?:\s|$)"
+    $packages = foreach ($row in $Rows) {
+        $text = ($row.FindAll([Windows.Automation.TreeScope]::Children, $RowType) | ForEach-Object { $_.Current.Name.Trim() }) -join ' '
+        if ($text -notmatch '^ES\s+') {
+            $text = ($row.FindAll([Windows.Automation.TreeScope]::Descendants, $TextType) | ForEach-Object { $_.Current.Name.Trim() }) -join ' '
+        }
+        if ($text -notmatch $pattern) { continue }
+        [pscustomobject]@{
+            Cycle = [int]$Matches.cycle
+            Revision = [int]$Matches.revision
+            Version = [int]$Matches.version
+            Released = $Matches.released -replace '[^0-9]', ''
+            Element = $row
+        }
+    }
+    $packages | Sort-Object Cycle, Revision, Version, Released -Descending | Select-Object -First 1
+}
+
+function Close-AeroNavWindow($Window) {
+    if (-not $Window) { return }
+
+    try {
+        $Window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
+    } catch {
+        Write-Verbose "Could not close the AeroNav window. $($_.Exception.Message)"
+    }
+}
+
+function Get-AeroNavZipSnapshot($Folders) {
+    $snapshot = @{}
+    foreach ($file in Get-ChildItem -LiteralPath $Folders -Filter '*.zip' -File -ErrorAction SilentlyContinue) {
+        $snapshot[$file.FullName] = "$($file.Length):$($file.LastWriteTimeUtc.Ticks)"
+    }
+    return $snapshot
+}
+
+function Find-AeroNavZip($Folders, [string]$Pattern, $Before = @{}) {
+    Get-ChildItem -LiteralPath $Folders -Filter '*.zip' -File -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.Name -match $Pattern -and $Before[$_.FullName] -ne "$($_.Length):$($_.LastWriteTimeUtc.Ticks)" -and
+                (Test-AeroNavZip $_.FullName)
+        }
+}
+
+function Save-AeroNavZip($File, $PackageDirectory, $Filename) {
+    $destination = Join-Path $PackageDirectory $Filename
+    if ($File -ne $destination -and -not (Test-AeroNavZip $destination)) {
+        Move-Item -LiteralPath $File -Destination $destination -Force -ErrorAction Stop
+    }
+}
+
+function Get-ManualAeroNavArchive($Fir, $PackageDirectory, $PageUri, $Label, $MinimumCycle) {
+    if ([Console]::IsInputRedirected) { throw 'Microsoft Edge was not found. Download the package manually and enter its ZIP filename.' }
+
+    $before = Get-AeroNavZipSnapshot $PackageDirectory
+    Write-HostClean "Microsoft Edge was not found. In your browser, open $PageUri and download the latest $Fir full-package ZIP into $PackageDirectory.`nPress any key once the ZIP is saved." -ForegroundColor Yellow
+    [void][Console]::ReadKey($true)
+
+    $labelPattern = $Label -replace '-', '[-_ ]'
+    $prefix = if ($Fir -eq 'EXCXO') { '(?:EXCXO[-_ ])?' } else { "$Fir[-_ ]" }
+    $pattern = "^${prefix}${labelPattern}[_ -](?<released>\d{14})-(?<airac>\d{6})-(?<version>\d{1,4})(?: \(\d+\))?\.zip$"
+    $packages = @(Find-AeroNavZip $PackageDirectory $pattern $before | Where-Object {
+        $_.Name -match $pattern -and [int]$Matches.airac.Substring(0, 4) -ge $MinimumCycle
+    })
+    if ($packages.Count -eq 0) { throw "No new, compatible $Fir full-package ZIP was found in $PackageDirectory. Check that the download finished and was saved there." }
+    if ($packages.Count -gt 1) { throw "More than one new $Fir ZIP was found. Start over and enter the filename you want to use." }
+
+    $package = $packages[0]
+    $null = $package.Name -match $pattern
+    $filename = '{0}-{1}_{2}-{3}-{4:D4}.zip' -f $Fir, $Label, $Matches.released, $Matches.airac, [int]$Matches.version
+    Save-AeroNavZip $package.FullName $PackageDirectory $filename
+    Write-HostClean "Using $filename." -PaddingLines 0
+    return $filename
+}
+
+function Get-AeroNavArchive {
+    param([string]$Fir, [string]$PackageDirectory, [int]$MinimumCycle)
+
+    $PackageDirectory = (Resolve-Path -LiteralPath $PackageDirectory -ErrorAction Stop).Path
+    if (-not (Test-Path -LiteralPath $PackageDirectory -PathType Container)) { throw 'The package directory must be a folder.' }
+    $page = if ($Fir -eq 'EXCXO') { 'EXCXO' } else { 'EDXX' }
+    $pageUri = "https://files.aero-nav.com/$page"
+    $label = if ($Fir -eq 'EXCXO') { 'EXCXO-Install' } else { 'Full-Package' }
+    $labelPattern = $label -replace '-', '[-_ ]'
+    $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+    if (-not (Test-Path -LiteralPath $edge -PathType Leaf)) { $edge = "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe" }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
+    if (-not (Test-Path -LiteralPath $edge -PathType Leaf)) {
+        return (Get-ManualAeroNavArchive $Fir $PackageDirectory $pageUri $label $MinimumCycle)
+    }
+
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes -ErrorAction Stop
+    $automation = [Windows.Automation.AutomationElement]
+    $root = $automation::RootElement
+    $children = [Windows.Automation.TreeScope]::Children
+    $descendants = [Windows.Automation.TreeScope]::Descendants
+    $edgeWindow = [Windows.Automation.PropertyCondition]::new($automation::ClassNameProperty, 'Chrome_WidgetWin_1')
+    $documentType = [Windows.Automation.PropertyCondition]::new($automation::ControlTypeProperty, [Windows.Automation.ControlType]::Document)
+    $rowType = [Windows.Automation.PropertyCondition]::new($automation::ControlTypeProperty, [Windows.Automation.ControlType]::DataItem)
+    $textType = [Windows.Automation.PropertyCondition]::new($automation::ControlTypeProperty, [Windows.Automation.ControlType]::Text)
+    $packageHeading = [Windows.Automation.PropertyCondition]::new($automation::NameProperty, 'AIRAC Packages')
+    $zipName = [Windows.Automation.PropertyCondition]::new($automation::NameProperty, 'zip', [Windows.Automation.PropertyConditionFlags]::IgnoreCase)
+    $loginName = [Windows.Automation.PropertyCondition]::new($automation::NameProperty, 'Login with VATSIM/Navigraph')
+    $invokePattern = [Windows.Automation.InvokePattern]::Pattern
+    $oldWindows = @($root.FindAll($children, $edgeWindow) | ForEach-Object { $_.Current.NativeWindowHandle })
+    Start-Process -FilePath $edge -ArgumentList '--new-window', $pageUri -WindowStyle Normal -ErrorAction Stop
+
+    Write-HostClean "Checking AeroNav for the latest $Fir full package ..."
+    $deadline = [datetime]::UtcNow.AddMinutes(5)
+    $newWindowDeadline = [datetime]::UtcNow.AddSeconds(5)
+    $openedWindow = $null
+    $zip = $null
+    $checkedFilename = $null
+    $waitingForLogin = $false
+    do {
+        Start-Sleep -Milliseconds 750
+        try {
+            $edgeProcesses = @(Get-Process -Name msedge -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
+            $windows = $root.FindAll($children, $edgeWindow) | Where-Object { $_.Current.ProcessId -in $edgeProcesses } |
+                Sort-Object { $_.Current.NativeWindowHandle -in $oldWindows }
+            $document = foreach ($window in $windows) {
+                $isNewWindow = $window.Current.NativeWindowHandle -notin $oldWindows
+                if (-not $isNewWindow -and [datetime]::UtcNow -lt $newWindowDeadline) { continue }
+                $doc = $window.FindAll($descendants, $documentType) | Where-Object {
+                    $_.Current.Name -like "$page *" -or
+                        ($window.Current.Name -like "$page *" -and $_.FindFirst($descendants, $packageHeading))
+                } | Select-Object -First 1
+                if ($doc) {
+                    if ($isNewWindow) { $openedWindow = $window }
+                    $doc
+                    break
+                }
+            }
+            if (-not $document) { continue }
+            $package = Select-AeroNavPackage $Fir $labelPattern ($document.FindAll($descendants, $rowType)) $rowType $textType
+            if (-not $package) { continue }
+            if ($package.Cycle -lt $MinimumCycle) { throw "AIRAC $($package.Cycle) is older than the minimum supported AIRAC $MinimumCycle." }
+
+            $airac = '{0:D4}{1:D2}' -f $package.Cycle, $package.Revision
+            $version = '{0:D4}' -f $package.Version
+            $filename = "$Fir-${label}_$($package.Released)-$airac-$version.zip"
+            $releasePattern = "$labelPattern[_ -]$($package.Released)-$airac-"
+            if ($filename -ne $checkedFilename) {
+                $cached = Find-AeroNavZip $PackageDirectory "^$Fir[-_ ]$releasePattern$version\.zip$" | Select-Object -First 1
+                if ($cached) {
+                    Write-HostClean "Using the latest $Fir ZIP already in packagedir ($($cached.Name))." -PaddingLines 0
+                    Close-AeroNavWindow $openedWindow
+                    return $cached.Name
+                }
+                $checkedFilename = $filename
+            }
+            if ($document.FindFirst($descendants, $loginName)) {
+                if (-not $waitingForLogin) { Write-HostClean 'Sign in to AeroNav in Edge to start the download.' -PaddingLines 0 }
+                $waitingForLogin = $true
+                continue
+            }
+            foreach ($control in $package.Element.FindAll($descendants, $zipName)) {
+                if ($control.Current.IsEnabled -and $control.TryGetCurrentPattern($invokePattern, [ref]$zip)) { break }
+            }
+        } catch [Windows.Automation.ElementNotAvailableException] {
+            # The browser can replace its accessibility tree during sign-in.
+            continue
+        }
+    } until ($zip -or [datetime]::UtcNow -ge $deadline)
+    if (-not $zip) { throw "No clickable $Fir ZIP appeared in Edge within five minutes." }
+
+    # Edge may save to Windows Downloads first. Keep the final ZIP in packagedir.
+    $downloads = Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -Name '{374DE290-123F-4565-9164-39C4925E467B}' -ErrorAction Ignore
+    if (-not $downloads) { $downloads = Join-Path $env:USERPROFILE 'Downloads' }
+    $folders = @($PackageDirectory, [Environment]::ExpandEnvironmentVariables($downloads)) | Select-Object -Unique
+    $pattern = "^(?:$Fir[-_ ])?${releasePattern}0*$($package.Version)(?: \(\d+\))?\.zip$"
+    $before = Get-AeroNavZipSnapshot $folders
+
+    Write-HostClean "Downloading $Fir AIRAC $($package.Cycle) version $($package.Version) in Edge. If prompted, save it in $PackageDirectory."
+    $zip.Invoke()
+    $deadline = [datetime]::UtcNow.AddMinutes(10)
+    do {
+        Start-Sleep -Seconds 1
+        $download = Find-AeroNavZip $folders $pattern $before | Select-Object -First 1
+    } until ($download -or [datetime]::UtcNow -ge $deadline)
+    if (-not $download) { throw "No new $Fir ZIP was found. If Edge asks where to save it, choose $PackageDirectory." }
+
+    Save-AeroNavZip $download.FullName $PackageDirectory $filename
+    Write-HostClean "Downloaded $filename into $PackageDirectory." -PaddingLines 0
+    Close-AeroNavWindow $openedWindow
+    return $filename
+}
+function Test-AeroNavZip {
+    param([string]$Path)
+
+    try {
+        $archive = [IO.Compression.ZipFile]::OpenRead($Path)
+        try { $archive.Entries.Count -gt 0 } finally { $archive.Dispose() }
+    } catch [IO.IOException], [IO.InvalidDataException] { $false }
+}
+
+# HELPER FUNCTION FOR PLUGIN NO. DETERMINATION
+function Add-EuroScopePluginEntry {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ProfilePath,
+
+        [Parameter(Mandatory = $true)]
+        [string]$PluginDllPath
+    )
+
+    if (-not (Test-Path -LiteralPath $PluginDllPath -PathType Leaf)) {
+        return
+    }
+
+    if (-not (Test-Path -LiteralPath $ProfilePath -PathType Leaf)) {
+        Write-Warning "Profile file not found: $ProfilePath"
+        return
+    }
+
+    $content = Get-Content $ProfilePath -ErrorAction Stop
+
+    # Find all existing Plugin<number> entries, e.g. Plugins<TAB>Plugin8<TAB>...
+    $existingNumbers = foreach ($line in $content) {
+        if ($line -match '^Plugins\tPlugin(\d+)\t') {
+            [int]$matches[1]
+        }
+    }
+
+    $nextPluginNumber = if ($null -ne $existingNumbers) {
+        ($existingNumbers | Measure-Object -Maximum).Maximum + 1
+    } else {
+        0
+    }
+
+    Add-Content -Path $ProfilePath -Value "`nPlugins`tPlugin$nextPluginNumber`t$PluginDllPath"
+    Add-Content -Path $ProfilePath -Value "`nPlugins`tPlugin${nextPluginNumber}Display0`tStandard ES radar screen"
+}
+
+# SET PATH TO CONFIGURATION FILE
+$configFile = Join-Path $origRoot 'config.txt'
+$customScript = Join-Path $origRoot 'custom.ps1'
+$customSample = Join-Path $origRoot 'custom-sample.ps1'
+
+# CHECK IF CONFIGURATION FILE EXISTS. IF NOT, CREATE IT WITH DEFAULT VALUES
+if (-not (Test-Path $configFile)) {
+	Write-Host "Configuration file not found. Creating config.txt with default settings..." -ForegroundColor Yellow
+	# Create the config.txt file with default settings
+	$defaultConfig | Out-File -FilePath $configFile -Encoding UTF8 -ErrorAction Stop
+}
+
+# READ CONFIGURATION FILE, CONVERT TO TRIMMED DICTIONARY WHILE IGNORING EMPTY LINES, TABS AND COMMENTS
+$config = @{}
+foreach ($configLine in (Get-Content -LiteralPath $configFile -ErrorAction Stop)) {
+	if ($configLine -notmatch '^\s*[^\s#=][^=]*=') { continue }
+	$line = $configLine -split '=', 2 # SPLIT ONLY AT FIRST EQUAL SIGN TO ALLOW EQUAL SIGNS IN PASSWORDS ETC.
+	$key = $line[0].Trim()
+	$value = ($line[1] -replace '\s*#.*', '' -replace '\t', '').Trim()
+	$config[$key] = $value
+}
+
+# ADD NEW DEFAULT SETTINGS TO EXISTING CONFIGURATION FILES
+$missingSettings = foreach ($defaultLine in ($defaultConfig -split '\r?\n')) {
+	if ($defaultLine -match '^([^#=]+)=' -and -not $config.ContainsKey($Matches[1].Trim())) {
+		$config[$Matches[1].Trim()] = ($defaultLine -split '=', 2)[1].Split('#')[0].Trim()
+		$defaultLine
+	}
+}
+if ($missingSettings) {
+	Add-Content -LiteralPath $configFile -Value (@('') + $missingSettings) -ErrorAction Stop
+}
+
+# UPDATE THIS SCRIPT BEFORE STARTING THE AIRAC UPDATE
+if ($config['autoupdate'] -eq 'Y') {
+    $updateDirectory = $null
+    try {
+        $repository = 'malanquerido/euroscope-airac-updater'
+        $releaseUrl = "https://api.github.com/repos/$repository/releases/latest"
+        $release = Invoke-RestMethod -Uri $releaseUrl -UseBasicParsing -UserAgent 'EuroScope-AIRAC-Updater' -TimeoutSec 10 -ErrorAction Stop
+        $latestVersion = $release.tag_name
+        if ($release.draft -or $release.prerelease -or $latestVersion -isnot [string] -or
+            $latestVersion -cnotmatch '^v[0-9]{8}-[0-9]+\z') {
+            throw 'Invalid GitHub release or version tag.'
+        }
+
+        # Compare date and revision numerically, including transitions like -9 to -10.
+        $published = [version]($latestVersion.Substring(1).Replace('-', '.'))
+        $installed = [version]($scriptversion.Substring(1).Replace('-', '.'))
+        if ($published -gt $installed) {
+            $assetName = 'euroscope-airac-updater.zip'
+            $assets = @($release.assets | Where-Object { $_.name -ceq $assetName })
+            $downloadUrl = "https://github.com/$repository/releases/download/$latestVersion/$assetName"
+            if ($assets.Count -ne 1 -or $assets[0].browser_download_url -cne $downloadUrl -or
+                $assets[0].digest -notmatch '^sha256:[0-9a-f]{64}\z') {
+                throw 'Missing or invalid GitHub release ZIP or SHA-256 digest.'
+            }
+            Write-HostClean "Updating the EuroScope AIRAC updater from $scriptversion to $latestVersion ..." -PaddingLines 0
+            $updateDirectory = Join-Path $origRoot ([guid]::NewGuid().ToString())
+            $updateZip = Join-Path $updateDirectory 'update.zip'
+            $stagedScript = Join-Path $updateDirectory 'update.ps1'
+            $stagedSample = Join-Path $updateDirectory 'custom-sample.ps1'
+            $sampleBackup = Join-Path $updateDirectory 'custom-sample.backup.ps1'
+            New-Item -ItemType Directory -Path $updateDirectory -ErrorAction Stop | Out-Null
+            Invoke-WebRequest -Uri $downloadUrl -UseBasicParsing -TimeoutSec 30 -OutFile $updateZip -ErrorAction Stop
+
+            $hash = (Get-FileHash -LiteralPath $updateZip -Algorithm SHA256 -ErrorAction Stop).Hash
+            if ("sha256:$hash" -ne $assets[0].digest) {
+                throw 'The downloaded ZIP does not match the GitHub SHA-256 digest.'
+            }
+
+            Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction Stop
+            $archive = [IO.Compression.ZipFile]::OpenRead($updateZip)
+            try {
+                $scriptEntry = $archive.GetEntry('update.ps1')
+                $sampleEntry = $archive.GetEntry('custom-sample.ps1')
+                if (-not $scriptEntry -or -not $sampleEntry) {
+                    throw 'The updater ZIP must contain update.ps1 and custom-sample.ps1.'
+                }
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($scriptEntry, $stagedScript)
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($sampleEntry, $stagedSample)
+            } finally { $archive.Dispose() }
+
+            $parseErrors = $null
+            $parsedScript = [System.Management.Automation.Language.Parser]::ParseFile($stagedScript, [ref]$null, [ref]$parseErrors)
+            if ($parseErrors -or $parsedScript.Extent.Text -notmatch ('(?im)^\s*\$scriptversion\s*=\s*["'']' + [regex]::Escape($latestVersion) + '["'']')) {
+                throw 'The downloaded updater is invalid or does not match the advertised version.'
+            }
+            $null = [System.Management.Automation.Language.Parser]::ParseFile($stagedSample, [ref]$null, [ref]$parseErrors)
+            if ($parseErrors) { throw 'The downloaded custom preferences sample is invalid.' }
+
+            if (Test-Path -LiteralPath $customSample) {
+                [IO.File]::Replace($stagedSample, $customSample, $sampleBackup)
+            } else {
+                [IO.File]::Move($stagedSample, $customSample)
+            }
+
+            try {
+                [IO.File]::Replace($stagedScript, (Join-Path $origRoot 'update.ps1'), [NullString]::Value)
+            } catch {
+                # Restore the previous sample if installing the updater fails.
+                if (Test-Path -LiteralPath $sampleBackup) {
+                    [IO.File]::Replace($sampleBackup, $customSample, [NullString]::Value)
+                } else {
+                    [IO.File]::Delete($customSample)
+                }
+                throw
+            }
+            Remove-Item -LiteralPath $sampleBackup -Force -ErrorAction SilentlyContinue
+            Write-HostClean "Updater installed. Restarting with $latestVersion ..." -PaddingLines 0
+            exit 42 # Tell the launcher to run the replacement.
+        }
+    } catch {
+        Write-Warning "Self-update failed. Continuing with $scriptversion. $($_.Exception.Message)"
+        if ($updateDirectory -and (Test-Path -LiteralPath $sampleBackup)) {
+            Write-Warning "The previous custom preferences sample is backed up at $sampleBackup."
+        }
+    } finally {
+        if ($updateDirectory) {
+            Remove-Item -LiteralPath $updateZip, $stagedScript, $stagedSample -Force -ErrorAction SilentlyContinue
+            if (-not (Get-ChildItem -LiteralPath $updateDirectory -Force -ErrorAction SilentlyContinue)) {
+                Remove-Item -LiteralPath $updateDirectory -Force -ErrorAction SilentlyContinue
+            }
+        }
+    }
+}
+
+# SET NEEDED VARIABLES
+$packagedir		= if ($config['packagedir']) { $config['packagedir'] } else { "$($env:USERPROFILE)\Downloads" }
+$esdocsdir		= if ($config['esdocsdir']) { $config['esdocsdir'] } else { "$($env:USERPROFILE)\AppData\Roaming\EuroScope" }
+$esappdir		= if ($config['esappdir']) { $config['esappdir'] } else { "$(${env:PROGRAMFILES(X86)})\EuroScope" }
+$backupdir		= if ($config['backupdir']) { $config['backupdir'] } else { "$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Backups" }
+$customfilesdir	= if ($config['customfilesdir']) { $config['customfilesdir'] } else { "$($env:USERPROFILE)\AppData\Roaming\EuroScope\_Custom" }
+$frsscturl		= if ($config['frsscturl']) { $config['frsscturl'] } else { "" }
+$vatsimcid		= if ($config['vatsimcid']) { $config['vatsimcid'] } else { "YOUR VATSIM ID" }
+$vatsimpasswd	= if ($config['vatsimpasswd']) { $config['vatsimpasswd'] } else { "" }
+$vatsimrating	= if ($config['vatsimrating']) { $config['vatsimrating'] } else { "0" }
+$defaultserver	= if ($config['defaultserver']) { $config['defaultserver'] } else { "AUTOMATIC" }
+$obscallsign	= if ($config['obscallsign']) { $config['obscallsign'] } else { "XX_OBS" }
+$realname		= if ($config['realname']) { $config['realname'] } else { "YOUR NAME" }
+$hoppiecode		= if ($config['hoppiecode']) { $config['hoppiecode'] } else { "" }
+
+# SET SCRIPT OPTIONS
+$usesubdirs		= if ($config['usesubdirs']) { $config['usesubdirs'] } else { "N" }
+$usecustomfiles	= if ($config['usecustomfiles']) { $config['usecustomfiles'] } else { "N" }
+$delpackage		= if ($config['delpackage']) { $config['delpackage'] } else { "N" }
+$startes		= if ($config['startes']) { $config['startes'] } else { "Y" }
+
+# CHECK IF EUROSCOPE IS RUNNING AND INSTALLATION DIRECTORIES EXIST
+if (Get-Process 'euroscope' -ErrorAction SilentlyContinue) { Stop-UpdateWithError 'EuroScope seems to be running. Please close before updating your AIRAC.' }
+if (!(Test-Path -Path $esdocsdir)) { Stop-UpdateWithError 'EuroScope Documents directory not found. Please specify the directory in config.txt.' }
+if (!(Test-Path -Path $esappdir)) { Stop-UpdateWithError 'EuroScope Application directory not found. Please specify the directory in config.txt.' }
+if ($usecustomfiles.contains("Y") -and !(Test-Path -Path $customfilesdir)) { Stop-UpdateWithError 'Custom files directory not found. Please specify the directory in config.txt or disable custom files.' }
+
+# WELCOME SCREEN AND PROMPT FOR THE LATEST PACKAGE FILENAME OR FIR TO DOWNLOAD
+Write-Host ("`n" * 30) -NoNewline
+$welcomeTitle = '  EUROSCOPE AIRAC UPDATER'
+Write-Host ($welcomeTitle.PadRight(73 - $scriptversion.Length) + "$scriptversion  ") -ForegroundColor White -BackgroundColor DarkBlue
+Write-Host '  brought to you by twitch.tv/malanquerido'
+Write-Host ''
+Write-Host ("  " + ('-' * 73)) -ForegroundColor DarkGray
+Write-Host ''
+Write-Host '  This script backs up your existing AIRAC files, installs the newest'
+Write-Host '  package, and applies your EuroScope settings. Before continuing, set'
+Write-Host '  set your paths and preferences in ' -NoNewline
+Write-Host ' config.txt ' -ForegroundColor Black -BackgroundColor Red -NoNewline
+Write-Host ' .'
+Write-Host ''
+Write-Host '  For further profile and plugin tweaks, also see ' -NoNewline
+Write-Host 'custom-sample.ps1' -ForegroundColor Black -BackgroundColor Red -NoNewline
+Write-Host '.'
+Write-Host '  Copy it to ' -NoNewline
+Write-Host 'custom.ps1' -ForegroundColor Black -BackgroundColor Red -NoNewline
+Write-Host ' beside run.bat and edit it to suit your setup.'
+Write-Host ''
+Write-Host '  ' -NoNewline
+Write-Host '[!]' -ForegroundColor Black -BackgroundColor DarkYellow -NoNewline
+Write-Host ' EuroScope MUST NOT be started before the update is completed.'
+Write-Host ''
+Write-Host ("  " + ('-' * 73)) -ForegroundColor DarkGray
+Write-Host ''
+$packagename = Read-Host -Prompt "Enter a ZIP filename or a FIR to update (EDGG, EDMM, EDWW, EXCXO).`n> "
+$packagename = "$packagename".Trim()
+
+# ACQUIRE THE PACKAGE BEFORE MODIFYING THE EUROSCOPE INSTALLATION
+if (@('EDGG', 'EDMM', 'EDWW', 'EXCXO') -contains $packagename) {
+    try {
+        $packagename = Get-AeroNavArchive $packagename.ToUpperInvariant() $packagedir $compatibleairac
+    } catch {
+        Stop-UpdateWithError "AeroNav download failed. $($_.Exception.Message)`nTo update from a local ZIP, save it in $packagedir and rerun the updater."
+    }
+    if (Get-Process 'euroscope' -ErrorAction SilentlyContinue) {
+        Stop-UpdateWithError 'EuroScope is running. Close it and rerun the updater with the FIR or the downloaded ZIP filename.'
+    }
+}
+$packagename = $packagename -replace '\.zip$', ''
+if ($packagename.Length -lt 11) {
+    Stop-UpdateWithError "Your input '$packagename' was invalid. Please try again."
+}
+$packagefile = Join-Path $packagedir "$packagename.zip"
+
+# GET FIR AND AIRAC FROM PACKAGE NAME
+if (($packagename).Substring(0, 5) -Eq "EXCXO") {
+	$packagefir = "EXCXO"
+} else {
+	$packagefir = ($packagename).Substring(0, 4)
+}
+$packageairac = ($packagename).Substring($packagename.Length-11, 4)
+
+# CHECK IF SUBDIRECTORIES SHALL BE USED
+if ($usesubdirs.contains("Y")) {
+	$esdocsdir = "$esdocsdir\$packagefir"
+	if (!(Test-Path -Path $esdocsdir)) { New-Item -ItemType Directory -Path "$esdocsdir" }
+}
+
+# TEST IF NECESSARY FILES EXIST AND AIRAC COMPATIBLE, THEN RESET ERROR COUNT FOR DEBUGGING
+if (!(Test-Path -Path $packagefile)) { Stop-UpdateWithError 'Package not found. Please download manually from https://files.aero-nav.com or check spelling.' }
+if ($packageairac -Lt $compatibleairac) { Stop-UpdateWithError "AIRAC $packageairac is not compatible. Please download the latest package from https://files.aero-nav.com." }
+$error.Clear()
+
+# BACKUP OLD $packagefir DIRECTORY WITH PRIOR DELETION OF THE LAST BACKUP
+Write-HostClean "Creating backup ..."; Start-Sleep -Seconds 1
+if (!(Test-Path -Path $backupdir)) { New-Item -ItemType Directory -Path "$backupdir" }
+if ($usesubdirs.contains("Y")) {
+	if (Test-Path -Path "$backupdir\$packagefir") { Remove-Item "$backupdir\$packagefir" -Recurse -Force }
+	Copy-Item -Path $esdocsdir -Destination "$backupdir\$packagefir" -Recurse
+} else {
+	Remove-Item "$backupdir\$packagefir*" -Recurse -Force
+	Copy-Item -Path "$esdocsdir\$packagefir*" -Destination "$backupdir" -Recurse
+}
+
+# DELETE OLD $packagefir DIRECTORY AND $packagefir FILES IN ES DIRECTORY
+Write-HostClean "Deleting old package files ..."; if ($usesubdirs.contains("Y")) { Remove-Item "$esdocsdir" -Recurse -Force } else { Remove-Item "$esdocsdir\$packagefir*" -Recurse -Force }
+
+# EXTRACT THE LATEST PACKAGE TO ES DIRECTORY
+Write-HostClean "Extracting package ..."
+Expand-Archive -LiteralPath $packagefile -DestinationPath $esdocsdir -Force -ErrorAction Stop
+
+# RENAME PROFILE FILES TO MATCH FIR PREFIX, IF NO SUBDIRECTORIES ARE USED
+if (-not $usesubdirs.contains("Y")) {
+	Write-HostClean "Renaming profile files (if applicable) ..."; Start-Sleep -Seconds 1
+	if ($packagename.contains("EDGG")) {} # FOR PACKAGES ARE ALREADY IN CORRECT FORMAT
+	if ($packagename.contains("BIRD")) { # FOR BIRD PACKAGE
+		Rename-Item -Path "$esdocsdir\BIRD_TopSky.prf" -NewName "BIRD FIR - OCA.prf"
+	}
+	if ($packagename.contains("EDMM")) { # FOR EDMM PACKAGE
+		Rename-Item -Path "$esdocsdir\iCAS2.prf" -NewName "EDMM FIR - Muenchen iCAS2.prf"
+		Rename-Item -Path "$esdocsdir\TWR_PHX_DAY.prf" -NewName "EDMM FIR - TWR PHX Day.prf"
+		Rename-Item -Path "$esdocsdir\TWR_PHX_NIGHT.prf" -NewName "EDMM FIR - TWR PHX Night.prf"
+	}
+	if ($packagename.contains("EDWW")) {} # EDWW PACKAGES ARE ALREADY IN CORRECT FORMAT
+	if ($packagename.contains("EDXX")) { # FOR EDXX PACKAGE
+		Rename-Item -Path "$esdocsdir\FIS.prf" -NewName "EDXX FIS.prf"
+	}
+	if ($packagename.contains("EXCXO")) { # FOR EXCXO PACKAGE
+		Rename-Item -Path "$esdocsdir\OCA vNAATTS Beta.prf" -NewName "EXCXO FSS - OCA.prf"
+	}
+	if ($packagename.contains("LPPO")) { # FOR LPPO PACKAGE
+		Rename-Item -Path "$esdocsdir\LPPO.prf" -NewName "LPPO FIR.prf"
+		Rename-Item -Path "$esdocsdir\LPPO_TS.prf" -NewName "LPPO FIR - OCA.prf"
+	}
+}
+
+# CHANGE PROFILES: OBSERVER CALLSIGN
+Write-HostClean "Setting observer callsign ..."
+Get-ChildItem "$esdocsdir\$packagefir\Settings" -Include *Profil*.txt -Recurse | ForEach-Object { (Get-Content $_) -Replace 'PROFILE:.+_OBS:',"PROFILE:${obscallsign}:" | Set-Content $_ }
+
+# CHANGE PROFILES: SET VATSIM CREDENTIALS
+if ($usesubdirs.contains("Y")) {
+	Write-HostClean "Setting VCCS settings ..."
+	Get-ChildItem "$esdocsdir" -Filter *.prf | ForEach-Object { (Get-Content $_.FullName).Replace("TeamSpeakVccs`tTs3NickName`tYOUR ID", "TeamSpeakVccs`tTs3NickName`t$vatsimcid") | Set-Content $_.FullName }
+	Write-HostClean "Preparing LastSession data (VATSIM credentials, etc.) ..."; Start-Sleep -Seconds 1
+	Get-ChildItem "$esdocsdir" -Filter *.prf | ForEach-Object { (Get-Content $_.FullName) ` | Where-Object { $_ -notmatch "LastSession\t(callsign|realname|certificate|password|rating|server|tovatsim)" } ` | Set-Content $_.FullName }
+	Write-HostClean "Setting LastSession data (VATSIM credentials, etc.) ..."; Start-Sleep -Seconds 1
+	Get-ChildItem "$esdocsdir" -Filter *.prf | ForEach-Object { Add-Content $_.Fullname -value "`nLastSession`tcallsign`t$obscallsign`nLastSession`trealname`t$realname`nLastSession`tcertificate`t$vatsimcid`nLastSession`tpassword`t$vatsimpasswd`nLastSession`trating`t$vatsimrating`nLastSession`tserver`t$defaultserver`nLastSession`ttovatsim`t1" }
+} else {
+	Write-HostClean "Setting VCCS settings ..."
+	Get-ChildItem "$esdocsdir" -Filter ($packagefir + "*.prf") | ForEach-Object { (Get-Content $_.FullName).Replace("TeamSpeakVccs`tTs3NickName`tYOUR ID", "TeamSpeakVccs`tTs3NickName`t$vatsimcid") | Set-Content $_.FullName }
+	Write-HostClean "Preparing LastSession data (VATSIM credentials, etc.) ..."; Start-Sleep -Seconds 1
+	Get-ChildItem "$esdocsdir" -Filter ($packagefir + "*.prf") | ForEach-Object { (Get-Content $_.FullName) ` | Where-Object { $_ -notmatch "LastSession\t(callsign|realname|certificate|password|rating|server|tovatsim)" } ` | Set-Content $_.FullName }
+	Write-HostClean "Setting LastSession data (VATSIM credentials, etc.) ..."; Start-Sleep -Seconds 1
+	Get-ChildItem "$esdocsdir" -Filter ($packagefir + "*.prf") | ForEach-Object { Add-Content $_.Fullname -value "`nLastSession`tcallsign`t$obscallsign`nLastSession`trealname`t$realname`nLastSession`tcertificate`t$vatsimcid`nLastSession`tpassword`t$vatsimpasswd`nLastSession`trating`t$vatsimrating`nLastSession`tserver`t$defaultserver`nLastSession`ttovatsim`t1" }
+}
+
+# CHANGE TOPSKY HOPPIE CODE: SET HOPPIE CODE
+Write-HostClean "Setting HOPPIE code ..."
+Get-ChildItem "$esdocsdir\$packagefir\Plugins\" TopSkyCPDLChoppieCode.txt -Recurse | ForEach-Object { $hoppiecode | Set-Content $_.FullName }
+
+# TO BE IMPLEMENTED IN FUTURE: AUTO-ADD SECOND SWEATBOX SERVER TO ipaddr.txt
+# sweatbox-2.vatsim.net Sweatbox2 in ipaddr.txt
+
+# ADD ATISTYPE TO ATISMAKER URL TO EDGG PACKAGE
+if ($packagename.contains("EDGG")) {
+	Get-ChildItem "$esdocsdir\" -Include EDGG_*.prf -Recurse | ForEach-Object { (Get-Content $_) -Replace '&atistype=.{3}&',"&" -Replace '&depfreq=',"&atistype=&depfreq=" | Set-Content $_ }
+	Get-ChildItem "$esdocsdir\EDGG\Settings" -Include *_General.txt -Recurse | ForEach-Object { (Get-Content $_) -Replace '&atistype=.{3}&',"&" -Replace '&depfreq=',"&atistype=&depfreq=" | Set-Content $_ }
+}
+
+# RUN LOCAL CUSTOM PREFERENCES IF PRESENT
+if (Test-Path -LiteralPath $customScript -PathType Leaf) {
+    Write-HostClean "Setting custom preferences ..."
+    Start-Sleep -Seconds 1
+    # Keep passing arguments for older custom scripts that declare parameters.
+    & $customScript -esdocsdir $esdocsdir -packagename $packagename
+}
+
+# ROUTINE FOR FRSSCT IF FIR WITHIN GERMANY (ED)
+if ($frsscturl.contains(".zip") -and ($packagefir.StartsWith('ED','CurrentCultureIgnoreCase'))) {
+	# CREATE FRSSCT DIRECTORY TO AVOID INTERFERENCE
+	$frssctdir = Join-Path $esdocsdir "_Update_FRSsct"
+	New-Item -ItemType Directory -Path "$frssctdir"
+	# DOWNLOAD FRSSCT ZIP
+	Write-HostClean "Downloading FRSSCT package ..."; Invoke-WebRequest -Uri $frsscturl -UseBasicParsing -OutFile "$frssctdir\FRS_sct.zip"
+	# EXTRACT PACKAGE TO FRSSCT DIRECTORY
+	Write-HostClean "Extracting FRSSCT package ..."
+	Expand-Archive -LiteralPath "$frssctdir\FRS_sct.zip" -DestinationPath $frssctdir -Force -ErrorAction Stop
+	
+	# MOVE SPECIFIC FILES TO $esdocsdir
+    $frssctfiles = Get-ChildItem -Path "$frssctdir" -Filter "$packagefir*" -File
+    foreach ($frssctfile in $frssctfiles) {
+        Move-Item -Path $frssctfile.FullName -Destination (Join-Path -Path $esdocsdir -ChildPath $frssctfile.Name) -Force
+    }
+	# COPY ASR FILE (TO BE IMPLEMENTED BY FRIESENFLIEGER)
+	if (Test-Path -Path "$frssctdir\RADIO.asr") { Copy-Item -Path "$frssctdir\RADIO.asr" -Destination "$esdocsdir\$packagefir\ASR\RADIO.asr" }
+	# DELETE FRSSCT DIRECTORY
+	Write-HostClean "Removing temporary FRSSCT files ..."; Remove-Item $frssctdir -Recurse -Force
+	# DISPLAY FRS SCT ADDONS
+	if ($packagename.contains("EDXX")) { # FOR EDXX PACKAGE
+		(Get-Content "$esdocsdir\EDXX\ASR\FIS.asr") `
+			-Replace 'SHOWC:1', `
+"Geo:FRS-EDBH Groundlayout:
+Geo:FRS-EDBO Groundlayout:
+Geo:FRS-EDEL Groundlayout:
+Geo:FRS-EDCG Groundlayout:
+Geo:FRS-EDHB Groundlayout:
+Geo:FRS-EDHP Groundlayout:
+Geo:FRS-EDKB Groundlayout:
+Geo:FRS-EDLR Groundlayout:
+Geo:FRS-EDOA Groundlayout:
+Geo:FRS-EDOI Groundlayout:
+Geo:FRS-EDQC Groundlayout:
+Geo:FRS-EDQM Groundlayout:
+Geo:FRS-EDVI Groundlayout:
+Geo:FRS-EDVW Groundlayout:
+Geo:FRS-EDWC Groundlayout:
+Geo:FRS-EDWE Groundlayout:
+Geo:FRS-EDWG Groundlayout:
+Geo:FRS-EDWI Groundlayout:
+Geo:FRS-EDWJ Groundlayout:
+Geo:FRS-EDWL Groundlayout:
+Geo:FRS-EDWQ Groundlayout:
+Geo:FRS-EDWR Groundlayout:
+Geo:FRS-EDWS Groundlayout:
+Geo:FRS-EDWY Groundlayout:
+Geo:FRS-EDWZ Groundlayout:
+Geo:FRS-EDXB Groundlayout:
+Geo:FRS-EDXH Groundlayout:
+Geo:FRS-EDXM Groundlayout:
+Geo:FRS-EDXO Groundlayout:
+Geo:FRS-EDXP Groundlayout:
+Geo:FRS-EDXY Groundlayout:
+Regions:FRS-EDAB Groundlayout:polygon
+Regions:FRS-EDBH Groundlayout:polygon
+Regions:FRS-EDBO Groundlayout:polygon
+Regions:FRS-EDCG Groundlayout:polygon
+Regions:FRS-EDHB Groundlayout:polygon
+Regions:FRS-EDHP Groundlayout:polygon
+Regions:FRS-EDKB Groundlayout:polygon
+Regions:FRS-EDLR Groundlayout:polygon
+Regions:FRS-EDOA Groundlayout:polygon
+Regions:FRS-EDOI Groundlayout:polygon
+Regions:FRS-EDQC Groundlayout:polygon
+Regions:FRS-EDQM Groundlayout:polygon
+Regions:FRS-EDTY Groundlayout:polygon
+Regions:FRS-EDVI Groundlayout:polygon
+Regions:FRS-EDVW Groundlayout:polygon
+Regions:FRS-EDWC Groundlayout:polygon
+Regions:FRS-EDWE Groundlayout:polygon
+Regions:FRS-EDWG Groundlayout:polygon
+Regions:FRS-EDWI Groundlayout:polygon
+Regions:FRS-EDWJ Groundlayout:polygon
+Regions:FRS-EDWL Groundlayout:polygon
+Regions:FRS-EDWQ Groundlayout:polygon
+Regions:FRS-EDWR Groundlayout:polygon
+Regions:FRS-EDWS Groundlayout:polygon
+Regions:FRS-EDWY Groundlayout:polygon
+Regions:FRS-EDWZ Groundlayout:polygon
+Regions:FRS-EDXB Groundlayout:polygon
+Regions:FRS-EDXH Groundlayout:polygon
+Regions:FRS-EDXM Groundlayout:polygon
+Regions:FRS-EDXO Groundlayout:polygon
+Regions:FRS-EDXP Groundlayout:polygon
+Regions:FRS-EDXY Groundlayout:polygon
+Sids:FRS-EDKB VFR 11/29 1150ft:
+Sids:FRS-EDQC VFR 12/30 2400ft:
+Sids:FRS-EDWG VFR 09/27 800ft:
+Sids:FRS-EDXO VFR 07/25S 1000ft:
+SHOWC:1" `
+			| Set-Content "$esdocsdir\EDXX\ASR\FIS.asr"
+	}
+}
+
+# COPY CUSTOM FILES
+if ($usecustomfiles.contains("Y")) { Write-HostClean "Copying custom files ..."; Start-Sleep -Seconds 1
+	if ($usesubdirs.contains("Y")) {
+		Copy-Item -Path "$customfilesdir\*" -Destination (Split-Path $esdocsdir -Parent) -Recurse -Force
+	} else {
+		Copy-Item -Path "$customfilesdir\*" -Destination $esdocsdir -Recurse -Force
+	}
+}
+
+# REMOVE ARCHIVE
+if ($delpackage.contains("Y")) { Write-HostClean "Removing package ..."; Remove-Item $packagefile -Force }
+
+# CLEANUP TEMP COPY IF RUNNING FROM TEMP
+Write-HostClean "Removing temporary files ..."
+if ($PSCommandPath -eq $localCopy -and (Test-Path $localCopy)) {
+    Remove-Item $localCopy -Force -ErrorAction SilentlyContinue
+}
+
+# FINISH MESSAGE
+if ($error.count -Gt 0) {
+    Stop-UpdateWithError "CAUTION: $($error.count) ERROR(S) DURING INSTALL DETECTED!`n`nPlease scroll up to identify the errors. For help, visit https://board.vatsim-germany.org/threads/tool-powershell-script-fuer-airac-update-mit-erhaltung-eigener-einstellungen.69729"
+}
+if ($startes -Eq "Y") {
+    Write-HostClean "Update successful. Starting EuroScope ..."
+    Start-Process "$esappdir\EuroScope.exe" -ErrorAction Stop
+    exit
+}
+Write-HostClean "You may close this window now."
+;
