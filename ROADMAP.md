@@ -1,41 +1,26 @@
 # Roadmap
 
-Completed items describe shipped functionality. Open items are proposals without delivery dates. Controller feedback helps set priorities.
+The goal is to make each AIRAC update easy to repeat while keeping personal EuroScope settings intact.
 
-## 1. GitHub migration
+## Who we build for
 
-- [x] Publish the PowerShell source, English and German guides and a stable download link.
-- [x] Use GitHub Releases for self-updates and verify SHA-256 digests.
-- [x] Test on Windows and automate ZIP packaging and publication.
-- [x] Document contributions and provide issue forms.
-- [ ] Confirm migration of existing users before retiring the legacy download endpoints.
+Our current focus is VATSIM Germany controllers using AeroNav packages. We may expand to other AeroNav communities after checking how their packages are structured and testing with local controllers. Packages from other providers are outside the current scope.
 
-## 2. Stability and maintenance
+## Two ways to update
 
-- [ ] Expand regression tests for configuration migration, backups, restoration and interrupted updates.
-- [ ] Validate configuration values and improve errors and diagnostic logging without exposing credentials.
-- [ ] Evaluate Windows credential storage and test different Windows and OneDrive setups.
-- [x] Update actions/checkout to v6.
+- **PowerShell** — Keep the standalone script supported. Controllers who prefer the existing workflow should be able to keep using it without installing a graphical application.
+- **Graphical interface** — Add an optional Windows interface so controllers can set up and run routine updates without editing PowerShell code.
 
-## 3. PowerShell improvements
+## Proposed technical approach
 
-- [ ] Separate configuration, package discovery, download and installation logic.
-- [ ] Compare installed and available cycles and evaluate updating multiple packages together.
-- [ ] Improve plugin management, guided setup and backup restoration.
+Explore sharing the PowerShell update logic between the console and the graphical interface. Both could use the same package discovery, validation, backup, installation and settings routines. Each interface would collect user input and show progress and errors in its own way.
 
-## 4. Windows desktop application
+A small prototype could start with package selection. Given the same FIR or local ZIP, both interfaces should identify the same package and report the same validation result before changing any EuroScope files.
 
-- [ ] Evaluate C#, .NET and WPF with a reusable core and English and German interfaces.
-- [ ] Prototype package selection, settings, progress reporting and backup restoration.
-- [ ] Plan migration of config.txt and evaluate compatibility with custom.ps1. Maintain the PowerShell version during the transition.
+The interface design, handling of advanced customizations in the GUI and development sequence remain open. No delivery dates have been set.
 
-## 5. Distribution
+## Available today
 
-- [ ] Evaluate a portable executable, optional installer and code signing.
-- [ ] Automate desktop builds, releases and self-updates with a migration path for script users.
-
-## Further ideas
-
-Additional FIRs, optional plugins, multiple profiles, export of non-sensitive preferences, a beta channel and semantic versioning.
+The [PowerShell updater](README.md) supports automatic and manual AeroNav package downloads, backups and personal settings. [GitHub Releases](https://github.com/malanquerido/euroscope-airac-updater/releases) provide the updater ZIP and checksums. See the [changelog](CHANGELOG.md) for release history.
 
 [Suggest a feature](https://github.com/malanquerido/euroscope-airac-updater/issues/new/choose) or join the [VATSIM Germany discussion](https://board.vatsim-germany.org/threads/tool-powershell-script-fuer-airac-update-mit-erhaltung-eigener-einstellungen.69729/).
