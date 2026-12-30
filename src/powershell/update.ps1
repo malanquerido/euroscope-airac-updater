@@ -343,21 +343,24 @@ function Test-AeroNavZip {
     } catch [IO.IOException], [IO.InvalidDataException] { $false }
 }
 
-# Update literal key:value settings, including plugin keys that contain colons.
-function Set-EuroScopeSettings([string]$Path, [hashtable]$Settings) {
+# Match a complete literal key, including any embedded colons or tabs.
+function Set-EuroScopeSettings([string]$Path, [hashtable]$Settings, [string]$Separator = ':', [switch]$ExistingOnly) {
     if (!(Test-Path -LiteralPath $Path -PathType Leaf)) { Write-Warning "Settings file not found: $Path"; return }
     $lines = [Collections.Generic.List[string]]::new()
     $pending = $Settings.Clone()
     $keys = ($Settings.Keys | ForEach-Object { [regex]::Escape($_) }) -join '|'
+    $pattern = "^($keys)" + [regex]::Escape($Separator)
     $original = @(Get-Content -LiteralPath $Path -ErrorAction Stop)
     foreach ($line in $original) {
-        if ($line -notmatch "^($keys):") { $lines.Add($line); continue }
+        if ($line -notmatch $pattern) { $lines.Add($line); continue }
         $key = $Matches[1]
-        if ($pending.ContainsKey($key)) { $lines.Add("${key}:$($pending[$key])"); $pending.Remove($key) }
+        if ($pending.ContainsKey($key)) { $lines.Add("$key$Separator$($pending[$key])"); $pending.Remove($key) }
     }
-    $index = $lines.LastIndexOf('END')
-    if ($index -lt 0) { $index = $lines.Count }
-    foreach ($key in $pending.Keys) { $lines.Insert($index, "${key}:$($pending[$key])") }
+    if (!$ExistingOnly) {
+        $index = $lines.LastIndexOf('END')
+        if ($index -lt 0) { $index = $lines.Count }
+        foreach ($key in $pending.Keys) { $lines.Insert($index, "$key$Separator$($pending[$key])") }
+    }
     if (($original -join "`n") -cne ($lines -join "`n")) { Set-Content -LiteralPath $Path -Value $lines -ErrorAction Stop }
 }
 
@@ -807,10 +810,21 @@ Get-ChildItem "$esdocsdir\$packagefir\Settings" -Include *Profil*.txt -Recurse |
 Write-HostClean "Setting VCCS and LastSession data ..."
 $profileFilter = if ($usesubdirs -eq 'Y') { '*.prf' } else { "$packagefir*.prf" }
 $profiles = Get-ChildItem -LiteralPath $esdocsdir -Filter $profileFilter -File
+$session = @{
+    "LastSession`tcallsign" = $obscallsign
+    "LastSession`trealname" = $realname
+    "LastSession`tcertificate" = $vatsimcid
+    "LastSession`tpassword" = $vatsimpasswd
+    "LastSession`trating" = $vatsimrating
+    "LastSession`tserver" = $defaultserver
+    "LastSession`ttovatsim" = 1
+}
 foreach ($file in $profiles) {
-    $lines = Get-Content -LiteralPath $file.FullName | Where-Object { $_ -notmatch '^LastSession\t(callsign|realname|certificate|password|rating|server|tovatsim)\t' }
-    $lines | ForEach-Object { $_.Replace("TeamSpeakVccs`tTs3NickName`tYOUR ID", "TeamSpeakVccs`tTs3NickName`t$vatsimcid") } | Set-Content -LiteralPath $file.FullName
-    Add-Content -LiteralPath $file.FullName -Value "`nLastSession`tcallsign`t$obscallsign`nLastSession`trealname`t$realname`nLastSession`tcertificate`t$vatsimcid`nLastSession`tpassword`t$vatsimpasswd`nLastSession`trating`t$vatsimrating`nLastSession`tserver`t$defaultserver`nLastSession`ttovatsim`t1"
+    $values = $session.Clone()
+    if (Select-String -LiteralPath $file.FullName -Pattern "^TeamSpeakVccs`tTs3NickName`tYOUR ID$" -Quiet) {
+        $values["TeamSpeakVccs`tTs3NickName"] = $vatsimcid
+    }
+    Set-EuroScopeSettings $file.FullName $values -Separator "`t"
 }
 
 # EDMM ships templates. Leave them intact and write only the active file.

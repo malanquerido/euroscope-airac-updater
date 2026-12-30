@@ -107,7 +107,9 @@ Older versions still check benhofer.de. To switch manually, extract the latest r
 - **Files** — Set `usecustomfiles=Y` and place your files under `customfilesdir`, matching the package folder structure. They overwrite matching files during updates.
 - **PowerShell** — Review `custom-sample.ps1` for examples such as monitor selection, list positions and plugin entries for vStrips or RDF for TrackAudio. Copy only the code you want into `custom.ps1` beside `run.bat`. The updater executes that file automatically. Some sample settings are already active, and self-updates can replace the sample.
 
-In `custom.ps1`, use `Set-EuroScopeSettings` to update colon-separated settings or insert missing entries before `END`. The sample sets the CDM window position for Langen, Bremen and their PHX profiles. In EDGG PHX, it expands WeatherReader and places the controller list below it. The updater copies custom files **after** running `custom.ps1`, so a matching file takes precedence.
+In `custom.ps1`, `Set-EuroScopeSettings` updates `key:value` entries and inserts missing keys before `END` or at the end of the file. Use `-Separator "="` for TopSky or a tab for profiles. Add `-ExistingOnly` to skip missing keys.
+
+The sample sets the CDM window position for Langen, Bremen and their PHX profiles. In EDGG PHX, it expands WeatherReader and places the controller list below it. The updater copies custom files **after** running `custom.ps1`, so a matching file takes precedence.
 
 Review the scripts before use. If something goes wrong, share the package name and redacted error message in the [vatger discussion](https://board.vatsim-germany.org/threads/tool-powershell-script-fuer-airac-update-mit-erhaltung-eigener-einstellungen.69729/).
 

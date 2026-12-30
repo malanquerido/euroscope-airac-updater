@@ -6,12 +6,16 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions use 
 
 ### Added
 
-- Add or update settings with `Set-EuroScopeSettings` in `custom.ps1`.
+- Use `Set-EuroScopeSettings` for EuroScope, TopSky and profile settings in `custom.ps1`.
 - Align CDM windows in EDGG and EDWW and place the EDGG PHX controller list below WeatherReader in the sample.
 
 ### Changed
 
 - Open the AeroNav sign-in link automatically in Edge and reuse existing sessions.
+
+### Fixed
+
+- Apply the sample’s active-airport preference to EDGG’s current `General.txt` files.
 
 ## [v20261218-48] - 2026-12-18
 

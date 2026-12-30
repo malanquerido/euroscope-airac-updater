@@ -154,6 +154,12 @@ exit 0
     Set-Content $file 'm_ScreenNumber:1'
     Set-EuroScopeSettings $file @{ m_ScreenNumber = 0; m_ScreenPosition = 6 }
     Assert-Setup (((Get-Content $file) -join '|') -ceq 'm_ScreenNumber:0|m_ScreenPosition:6') 'Incorrect screen settings.'
+    Set-Content $file @('//Window_CARD=old','Window_CARD=1,2,3','Window_CARD_extra=4')
+    Set-EuroScopeSettings $file @{ Window_CARD = '3,4,5'; Missing = 1 } -Separator '=' -ExistingOnly
+    Assert-Setup (((Get-Content $file) -join '|') -ceq '//Window_CARD=old|Window_CARD=3,4,5|Window_CARD_extra=4') 'TopSky comments or unrelated keys changed.'
+    Set-Content $file @("LastSession`tserver`tOLD","LastSession`tatis_url0`turl")
+    Set-EuroScopeSettings $file @{ "LastSession`tserver" = 'AUTOMATIC'; "LastSession`tpassword" = '' } -Separator "`t"
+    Assert-Setup (((Get-Content $file) -join '|') -ceq "LastSession`tserver`tAUTOMATIC|LastSession`tatis_url0`turl|LastSession`tpassword`t") 'Incorrect tab-separated profile settings.'
     Write-Host 'PASS custom settings, duplicate removal and repeated updates'
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force
