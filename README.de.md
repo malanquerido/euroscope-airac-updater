@@ -105,11 +105,7 @@ Ab `v20261218-47` sucht der Updater bei aktivierter Updatefunktion auf [GitHub](
 ## Eigene Anpassungen
 
 - **Dateien** — Setze `usecustomfiles=Y` und lege deine Dateien unter `customfilesdir` in derselben Ordnerstruktur wie im Paket ab. Sie überschreiben beim Update die entsprechenden Dateien.
-- **PowerShell** — In `custom-sample.ps1` findest du Beispiele zur Monitorauswahl, zu Listenpositionen und zu Plugin-Einträgen für vStrips oder RDF für TrackAudio. Übernimm nur den gewünschten Code in eine Datei namens `custom.ps1` neben `run.bat`. Der Updater führt diese Datei automatisch aus. Einige Beispiele sind bereits aktiv. Bei einem Update des Skripts kann die Beispieldatei ersetzt werden.
-
-In `custom.ps1` aktualisiert `Set-EuroScopeSettings` Einträge im Format `Schlüssel:Wert` und ergänzt fehlende Schlüssel vor `END` oder am Dateiende. Verwende für TopSky `-Separator "="` und für Profile einen Tabulator als Trennzeichen. Mit `-ExistingOnly` überspringst du fehlende Schlüssel.
-
-Das Beispiel setzt die CDM-Fensterposition für Langen, Bremen und die zugehörigen PHX-Profile. In EDGG PHX klappt es WeatherReader auf und platziert die Controllerliste darunter. Der Updater kopiert eigene Dateien **nach** der Ausführung von `custom.ps1`. Eine Datei mit demselben Pfad hat daher Vorrang.
+- **PowerShell** — In `custom-sample.ps1` findest du Beispiele zur Monitorauswahl, zu Listenpositionen und zu Plugin-Einträgen für vStrips oder RDF für TrackAudio. `Set-EuroScopeSettings` aktualisiert Einträge im Format `Schlüssel:Wert` und ergänzt fehlende Schlüssel vor `END` oder am Dateiende. Verwende für TopSky `-Separator "="` und für Profile einen Tabulator. `-ExistingOnly` überspringt fehlende Schlüssel. Kopiere nur den gewünschten Code in `custom.ps1` im selben Ordner wie `run.bat`. Der Updater führt diese Datei automatisch aus. Automatische Updates können die Beispieldatei ersetzen.
 
 Prüfe die Skripte vor der Verwendung. Bei Problemen kannst du den Paketnamen und die Fehlermeldung ohne persönliche Daten im [Forum von vatger](https://board.vatsim-germany.org/threads/tool-powershell-script-fuer-airac-update-mit-erhaltung-eigener-einstellungen.69729/) posten.
 
