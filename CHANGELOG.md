@@ -7,7 +7,7 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions use 
 ### Added
 
 - Add or update settings with `Set-EuroScopeSettings` in `custom.ps1`.
-- Restore EDGG CDM positions and PHX WeatherReader settings in the sample.
+- Align CDM windows in EDGG and EDWW and place the EDGG PHX controller list below WeatherReader in the sample.
 
 ### Changed
 

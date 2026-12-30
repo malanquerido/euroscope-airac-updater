@@ -10,6 +10,13 @@ if ($packagename.contains("EDGG")) { # FOR EDGG PACKAGE
 	Get-ChildItem "$esdocsdir\EDGG\Settings" -Include *_General.txt -Recurse | ForEach-Object { (Get-Content $_) -Replace 'SET_SetActiveAptBySectors:.{1}',"SET_SetActiveAptBySectors:1" | Set-Content $_ }
 }
 
+# Langen, Bremen and their PHX day/night profiles load CDM.
+$cdm = @{
+    'CDM Plugin:CDMWindowPositionX' = 1413
+    'CDM Plugin:CDMWindowPositionY' = 1313
+    'CDM Plugin:CDMMinimized' = 0
+}
+
 # CHANGE SCREEN SETTINGS: REPOSITION SOME LISTS AND CHANGE SCREEN NUMBER AND POSITION (THIS MAY BE IRRELEVANT FOR PEOPLE WITHOUT MULTIPLE MONITORS OR WIDESCREEN SETUP)
 if ($packagename.contains("EDGG")) { # FOR EDGG PACKAGE
     $settingsDir = Join-Path $esdocsdir 'EDGG\Settings'
@@ -22,14 +29,9 @@ if ($packagename.contains("EDGG")) { # FOR EDGG PACKAGE
     })
     Set-EuroScopeSettings "$settingsDir\PHX\Screen.txt" ($screen + @{
         m_MetarListX = 1566; m_MetarListY = 716
-        m_ControllerListX = 1574; m_ControllerListY = 45
+        m_ControllerListX = 1565; m_ControllerListY = 137
     })
 
-    $cdm = @{
-        'CDM Plugin:CDMWindowPositionX' = 1413
-        'CDM Plugin:CDMWindowPositionY' = 1313
-        'CDM Plugin:CDMMinimized' = 0
-    }
     Set-EuroScopeSettings "$settingsDir\EDGG\Plugins.txt" ($cdm + @{
         'TopSky plugin:ACList/Traffic Management List 1/m_X' = 0
         'TopSky plugin:ACList/Traffic Management List 1/m_Y' = 1005
@@ -38,7 +40,7 @@ if ($packagename.contains("EDGG")) { # FOR EDGG PACKAGE
     })
     Set-EuroScopeSettings "$settingsDir\PHX\Plugins.txt" ($cdm + @{
         'WeatherReader:BoxPositionGround' = '1566,45'
-        'WeatherReader:BoxCollapsedGround' = 1
+        'WeatherReader:BoxCollapsedGround' = 0
     })
 
 	(Get-Content "$esdocsdir\EDGG\Plugins\Topsky\EDGG\TopSkySettings.txt") `
@@ -126,11 +128,9 @@ if ($packagename.contains("EDWW")) { # FOR EDWW PACKAGE
 	-Replace 'TopSky plugin:ACList\/SECTOR LIST\/m_X:\d+',"TopSky plugin:ACList/SECTOR LIST/m_X:0" `
 	-Replace 'TopSky plugin:ACList\/SECTOR LIST\/m_Y:\d+',"TopSky plugin:ACList/SECTOR LIST/m_Y:45" `
 	-Replace 'TopSky plugin:ACList\/SECTOR LIST\/m_Column_\d+:ADEP:\d+:\d+:\d+:\d+:\d{1}:1:TopSky plugin:TopSky plugin:','TopSky plugin:ACList/SECTOR LIST/m_Column_5:ADEP:5:1:10007:1001:0:0:TopSky plugin:TopSky plugin:' `
-	-Replace 'END',"CDM Plugin:CDMWindowPositionX:1416
-CDM Plugin:CDMWindowPositionY:1313
-CDM Plugin:CDMMinimized:0
-END" `
 	| Set-Content "$esdocsdir\EDWW\Settings\Settings EDWW\PLUGINS.txt"
+    Set-EuroScopeSettings "$esdocsdir\EDWW\Settings\Settings EDWW\PLUGINS.txt" $cdm
+    Set-EuroScopeSettings "$esdocsdir\EDWW\Settings\Settings PHX\PLUGINS.txt" $cdm
 	
 	(Get-Content "$esdocsdir\EDWW\Settings\Settings PHX\DEP.txt") `
 	-Replace 'm_X:\d+',"m_X:0" `
