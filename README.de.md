@@ -31,7 +31,7 @@ Mit diesem PowerShell-Skript für Windows kannst du bei jedem AIRAC-Wechsel das 
 
 Schließe EuroScope, starte `run.bat` und wähle eine der beiden Möglichkeiten.
 
-- Gib `EDGG`, `EDMM`, `EDWW`, `EDXX` (FIS) oder `EXCXO` (vNAAATS) ein, um ein Paket bei AeroNav zu suchen. Folge gegebenenfalls den Hinweisen in Microsoft Edge.
+- Gib `EDGG`, `EDMM`, `EDWW`, `EDXX` (FIS) oder `EXCXO` (vNAAATS) ein, um ein Paket bei AeroNav zu suchen. Der Updater klickt im neu geöffneten Edge-Fenster einmal auf **Login with VATSIM/Navigraph**. Melde dich bei Bedarf an oder bestätige den Zugriff in Edge. Bleibt der Link sichtbar, klicke ihn selbst an. Nach der Rückkehr zu AeroNav wird der Download automatisch fortgesetzt.
 - Wenn du das Paket bereits bei [AeroNav](https://files.aero-nav.com/) heruntergeladen hast, lege die ZIP-Datei in `packagedir` ab und gib den ursprünglichen Dateinamen ein.
 
 Wiederhole diesen Schritt bei jedem AIRAC-Wechsel.

@@ -31,7 +31,7 @@ Install a fresh AeroNav package each AIRAC cycle without re-entering your VATSIM
 
 With EuroScope closed, run `run.bat` and enter one of the following at the prompt.
 
-- Enter `EDGG`, `EDMM`, `EDWW`, `EDXX` (FIS) or `EXCXO` (vNAAATS) to look for a package on AeroNav. Follow any prompts in Microsoft Edge.
+- Enter `EDGG`, `EDMM`, `EDWW`, `EDXX` (FIS) or `EXCXO` (vNAAATS) to look for a package on AeroNav. The updater clicks **Login with VATSIM/Navigraph** once in the Edge window it opens. If prompted, sign in or confirm access in Edge. If the link stays visible, click it manually. The download continues automatically when you return to AeroNav.
 - If you already downloaded a package from [AeroNav](https://files.aero-nav.com/), put the ZIP in `packagedir` and enter its original filename.
 
 Repeat this step each cycle.

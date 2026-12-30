@@ -4,6 +4,10 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions use 
 
 ## [Unreleased]
 
+### Changed
+
+- Open the AeroNav sign-in link automatically in Edge and reuse existing sessions.
+
 ## [v20261218-48] - 2026-12-18
 
 ### Added

@@ -145,6 +145,18 @@ function Select-AeroNavPackage($Fir, $LabelPattern, $Rows, $RowType, $TextType) 
     $packages | Sort-Object Cycle, Revision, Version, Released -Descending | Select-Object -First 1
 }
 
+function Start-AeroNavLogin($Link, $InvokePattern) {
+    try {
+        if ($Link.Current.IsEnabled) {
+            $Link.GetCurrentPattern($InvokePattern).Invoke()
+            return $true
+        }
+    } catch {
+        # Edge may replace the link during navigation or not expose InvokePattern.
+    }
+    return $false
+}
+
 function Close-AeroNavWindow($Window) {
     if (-not $Window) { return }
 
@@ -240,7 +252,7 @@ function Get-AeroNavArchive {
     $openedWindow = $null
     $zip = $null
     $checkedFilename = $null
-    $waitingForLogin = $false
+    $loginWindow = $null
     do {
         Start-Sleep -Milliseconds 750
         try {
@@ -248,6 +260,8 @@ function Get-AeroNavArchive {
             $windows = $root.FindAll($children, $edgeWindow) | Where-Object { $_.Current.ProcessId -in $edgeProcesses } |
                 Sort-Object { $_.Current.NativeWindowHandle -in $oldWindows }
             $document = foreach ($window in $windows) {
+                # Stay in the same window while VATSIM or Navigraph redirects back to AeroNav.
+                if ($loginWindow -and $window.Current.NativeWindowHandle -ne $loginWindow) { continue }
                 $isNewWindow = $window.Current.NativeWindowHandle -notin $oldWindows
                 if (-not $isNewWindow -and [datetime]::UtcNow -lt $newWindowDeadline) { continue }
                 $doc = $window.FindAll($descendants, $documentType) | Where-Object {
@@ -278,9 +292,15 @@ function Get-AeroNavArchive {
                 }
                 $checkedFilename = $filename
             }
-            if ($document.FindFirst($descendants, $loginName)) {
-                if (-not $waitingForLogin) { Write-HostClean 'Sign in to AeroNav in Edge to start the download.' -PaddingLines 0 }
-                $waitingForLogin = $true
+            $login = $document.FindFirst($descendants, $loginName)
+            if ($login) {
+                if ($loginWindow) { continue }
+                $loginWindow = $window.Current.NativeWindowHandle
+                if ($isNewWindow -and (Start-AeroNavLogin $login $invokePattern)) {
+                    Write-HostClean 'Complete any sign-in or consent prompts in Edge. The download will resume automatically.' -PaddingLines 0
+                } else {
+                    Write-HostClean 'Click "Login with VATSIM/Navigraph" in Edge to continue.' -PaddingLines 0
+                }
                 continue
             }
             foreach ($control in $package.Element.FindAll($descendants, $zipName)) {

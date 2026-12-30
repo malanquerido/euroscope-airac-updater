@@ -161,3 +161,22 @@ foreach ($fir in 'EDGG','EDMM','EDWW','EDXX','EXCXO') {
     Assert-Setup ($selected -and $selected.Element.Current.Name -notmatch 'Install|Update') "Wrong AeroNav package for $fir."
 }
 Write-Host 'PASS AeroNav package selection for all five FIRs'
+
+# Simulate a login link that remains visible while Edge redirects.
+$link = [pscustomobject]@{ Current = @{ IsEnabled = $true }; Clicks = 0 }
+$link | Add-Member ScriptMethod GetCurrentPattern { return $this }
+$link | Add-Member ScriptMethod Invoke { $this.Clicks++ }
+$document = [pscustomobject]@{ Link = $link }
+$document | Add-Member ScriptMethod FindFirst { return $this.Link }
+$window = [pscustomobject]@{ Current = @{ NativeWindowHandle = 42 } }
+function Write-HostClean($Message, $PaddingLines) {}
+$start = $source.IndexOf('$login = $document.FindFirst')
+$poll = [scriptblock]::Create('foreach ($i in 1..3) {' + $source.Substring($start, $source.IndexOf('foreach ($control', $start) - $start) + '}')
+foreach ($isNewWindow in $false, $true) {
+    $loginWindow = $null
+    . $poll
+    Assert-Setup ($link.Clicks -eq [int]$isNewWindow) 'Login should run once and only in a new window.'
+}
+$link | Add-Member ScriptMethod GetCurrentPattern { throw 'Unavailable' } -Force
+Assert-Setup (!(Start-AeroNavLogin $link $null)) 'Manual sign-in fallback failed.'
+Write-Host 'PASS AeroNav login and manual fallback'
