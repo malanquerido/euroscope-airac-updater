@@ -4,6 +4,8 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions use 
 
 ## [Unreleased]
 
+## [v20261230-49] - 2026-12-30
+
 ### Added
 
 - Use `Set-EuroScopeSettings` for EuroScope, TopSky and profile settings in `custom.ps1`.
@@ -78,6 +80,7 @@ Install the release ZIP manually or use the transitional update if available on 
 
 The last known version before the GitHub migration was v20261205-46. See the [original forum discussion](https://board.vatsim-germany.org/threads/tool-powershell-script-fuer-airac-update-mit-erhaltung-eigener-einstellungen.69729/) for background.
 
-[Unreleased]: https://github.com/malanquerido/euroscope-airac-updater/compare/v20261218-48...HEAD
+[Unreleased]: https://github.com/malanquerido/euroscope-airac-updater/compare/v20261230-49...HEAD
+[v20261230-49]: https://github.com/malanquerido/euroscope-airac-updater/releases/tag/v20261230-49
 [v20261218-48]: https://github.com/malanquerido/euroscope-airac-updater/releases/tag/v20261218-48
 [v20261218-47]: https://github.com/malanquerido/euroscope-airac-updater/releases/tag/v20261218-47

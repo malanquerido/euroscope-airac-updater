@@ -42,7 +42,7 @@ $defaultConfig = $(foreach ($line in $template) {
 ######################################################################## #>
 
 # SET VERSION
-$scriptversion = "v20261218-48"  # Must match the release tag.
+$scriptversion = "v20261230-49"  # Must match the release tag.
 $compatibleairac =	"2603"			# TO BE INCREMENTED BY DEVELOPER ON SIGNIFICANT SCRIPT CHANGES
 
 # HELPER FUNCTION FOR HOST WRITES
