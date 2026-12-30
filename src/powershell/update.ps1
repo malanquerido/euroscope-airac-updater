@@ -42,7 +42,7 @@ $defaultConfig = $(foreach ($line in $template) {
 ######################################################################## #>
 
 # SET VERSION
-$scriptversion = "v20261218-48"  # Must match the release tag.
+$scriptversion = "v20261230-49"  # Must match the release tag.
 $compatibleairac =	"2603"			# TO BE INCREMENTED BY DEVELOPER ON SIGNIFICANT SCRIPT CHANGES
 
 # HELPER FUNCTION FOR HOST WRITES
@@ -145,6 +145,18 @@ function Select-AeroNavPackage($Fir, $LabelPattern, $Rows, $RowType, $TextType) 
     $packages | Sort-Object Cycle, Revision, Version, Released -Descending | Select-Object -First 1
 }
 
+function Start-AeroNavLogin($Link, $InvokePattern) {
+    try {
+        if ($Link.Current.IsEnabled) {
+            $Link.GetCurrentPattern($InvokePattern).Invoke()
+            return $true
+        }
+    } catch {
+        # Edge may replace the link during navigation or not expose InvokePattern.
+    }
+    return $false
+}
+
 function Close-AeroNavWindow($Window) {
     if (-not $Window) { return }
 
@@ -240,7 +252,7 @@ function Get-AeroNavArchive {
     $openedWindow = $null
     $zip = $null
     $checkedFilename = $null
-    $waitingForLogin = $false
+    $loginWindow = $null
     do {
         Start-Sleep -Milliseconds 750
         try {
@@ -248,6 +260,8 @@ function Get-AeroNavArchive {
             $windows = $root.FindAll($children, $edgeWindow) | Where-Object { $_.Current.ProcessId -in $edgeProcesses } |
                 Sort-Object { $_.Current.NativeWindowHandle -in $oldWindows }
             $document = foreach ($window in $windows) {
+                # Stay in the same window while VATSIM or Navigraph redirects back to AeroNav.
+                if ($loginWindow -and $window.Current.NativeWindowHandle -ne $loginWindow) { continue }
                 $isNewWindow = $window.Current.NativeWindowHandle -notin $oldWindows
                 if (-not $isNewWindow -and [datetime]::UtcNow -lt $newWindowDeadline) { continue }
                 $doc = $window.FindAll($descendants, $documentType) | Where-Object {
@@ -278,9 +292,15 @@ function Get-AeroNavArchive {
                 }
                 $checkedFilename = $filename
             }
-            if ($document.FindFirst($descendants, $loginName)) {
-                if (-not $waitingForLogin) { Write-HostClean 'Sign in to AeroNav in Edge to start the download.' -PaddingLines 0 }
-                $waitingForLogin = $true
+            $login = $document.FindFirst($descendants, $loginName)
+            if ($login) {
+                if ($loginWindow) { continue }
+                $loginWindow = $window.Current.NativeWindowHandle
+                if ($isNewWindow -and (Start-AeroNavLogin $login $invokePattern)) {
+                    Write-HostClean 'Complete any sign-in or consent prompts in Edge. The download will resume automatically.' -PaddingLines 0
+                } else {
+                    Write-HostClean 'Click "Login with VATSIM/Navigraph" in Edge to continue.' -PaddingLines 0
+                }
                 continue
             }
             foreach ($control in $package.Element.FindAll($descendants, $zipName)) {
@@ -321,6 +341,27 @@ function Test-AeroNavZip {
         $archive = [IO.Compression.ZipFile]::OpenRead($Path)
         try { $archive.Entries.Count -gt 0 } finally { $archive.Dispose() }
     } catch [IO.IOException], [IO.InvalidDataException] { $false }
+}
+
+# Match a complete literal key, including any embedded colons or tabs.
+function Set-EuroScopeSettings([string]$Path, [hashtable]$Settings, [string]$Separator = ':', [switch]$ExistingOnly) {
+    if (!(Test-Path -LiteralPath $Path -PathType Leaf)) { Write-Warning "Settings file not found: $Path"; return }
+    $lines = [Collections.Generic.List[string]]::new()
+    $pending = $Settings.Clone()
+    $keys = ($Settings.Keys | ForEach-Object { [regex]::Escape($_) }) -join '|'
+    $pattern = "^($keys)" + [regex]::Escape($Separator)
+    $original = @(Get-Content -LiteralPath $Path -ErrorAction Stop)
+    foreach ($line in $original) {
+        if ($line -notmatch $pattern) { $lines.Add($line); continue }
+        $key = $Matches[1]
+        if ($pending.ContainsKey($key)) { $lines.Add("$key$Separator$($pending[$key])"); $pending.Remove($key) }
+    }
+    if (!$ExistingOnly) {
+        $index = $lines.LastIndexOf('END')
+        if ($index -lt 0) { $index = $lines.Count }
+        foreach ($key in $pending.Keys) { $lines.Insert($index, "$key$Separator$($pending[$key])") }
+    }
+    if (($original -join "`n") -cne ($lines -join "`n")) { Set-Content -LiteralPath $Path -Value $lines -ErrorAction Stop }
 }
 
 # HELPER FUNCTION FOR PLUGIN NO. DETERMINATION
@@ -769,10 +810,21 @@ Get-ChildItem "$esdocsdir\$packagefir\Settings" -Include *Profil*.txt -Recurse |
 Write-HostClean "Setting VCCS and LastSession data ..."
 $profileFilter = if ($usesubdirs -eq 'Y') { '*.prf' } else { "$packagefir*.prf" }
 $profiles = Get-ChildItem -LiteralPath $esdocsdir -Filter $profileFilter -File
+$session = @{
+    "LastSession`tcallsign" = $obscallsign
+    "LastSession`trealname" = $realname
+    "LastSession`tcertificate" = $vatsimcid
+    "LastSession`tpassword" = $vatsimpasswd
+    "LastSession`trating" = $vatsimrating
+    "LastSession`tserver" = $defaultserver
+    "LastSession`ttovatsim" = 1
+}
 foreach ($file in $profiles) {
-    $lines = Get-Content -LiteralPath $file.FullName | Where-Object { $_ -notmatch '^LastSession\t(callsign|realname|certificate|password|rating|server|tovatsim)\t' }
-    $lines | ForEach-Object { $_.Replace("TeamSpeakVccs`tTs3NickName`tYOUR ID", "TeamSpeakVccs`tTs3NickName`t$vatsimcid") } | Set-Content -LiteralPath $file.FullName
-    Add-Content -LiteralPath $file.FullName -Value "`nLastSession`tcallsign`t$obscallsign`nLastSession`trealname`t$realname`nLastSession`tcertificate`t$vatsimcid`nLastSession`tpassword`t$vatsimpasswd`nLastSession`trating`t$vatsimrating`nLastSession`tserver`t$defaultserver`nLastSession`ttovatsim`t1"
+    $values = $session.Clone()
+    if (Select-String -LiteralPath $file.FullName -Pattern "^TeamSpeakVccs`tTs3NickName`tYOUR ID$" -Quiet) {
+        $values["TeamSpeakVccs`tTs3NickName"] = $vatsimcid
+    }
+    Set-EuroScopeSettings $file.FullName $values -Separator "`t"
 }
 
 # EDMM ships templates. Leave them intact and write only the active file.

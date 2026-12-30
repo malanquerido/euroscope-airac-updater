@@ -141,6 +141,26 @@ exit 0
         Assert-Setup ((Test-Path (Join-Path $backupPath 'EDGG.prf')) -eq ($usesubdirs -eq 'N')) 'Wrong backup layout.'
     }
     Write-Host 'PASS backup paths and package layouts'
+
+    $start = $source.IndexOf('function Set-EuroScopeSettings')
+    . ([scriptblock]::Create($source.Substring($start, $source.IndexOf('function Add-EuroScopePluginEntry') - $start)))
+    $file = Join-Path $root 'Plugins.txt'
+    Set-Content $file @('PLUGINS','CDM Plugin:X:1','Other:X:2','CDM Plugin:X:3','END')
+    $settings = @{ 'CDM Plugin:X' = 1413; 'WeatherReader:BoxPositionGround' = '1566,45' }
+    foreach ($pass in 1,2) {
+        Set-EuroScopeSettings $file $settings
+        Assert-Setup (((Get-Content $file) -join '|') -ceq 'PLUGINS|CDM Plugin:X:1413|Other:X:2|WeatherReader:BoxPositionGround:1566,45|END') 'Incorrect plugin settings.'
+    }
+    Set-Content $file 'm_ScreenNumber:1'
+    Set-EuroScopeSettings $file @{ m_ScreenNumber = 0; m_ScreenPosition = 6 }
+    Assert-Setup (((Get-Content $file) -join '|') -ceq 'm_ScreenNumber:0|m_ScreenPosition:6') 'Incorrect screen settings.'
+    Set-Content $file @('//Window_CARD=old','Window_CARD=1,2,3','Window_CARD_extra=4')
+    Set-EuroScopeSettings $file @{ Window_CARD = '3,4,5'; Missing = 1 } -Separator '=' -ExistingOnly
+    Assert-Setup (((Get-Content $file) -join '|') -ceq '//Window_CARD=old|Window_CARD=3,4,5|Window_CARD_extra=4') 'TopSky comments or unrelated keys changed.'
+    Set-Content $file @("LastSession`tserver`tOLD","LastSession`tatis_url0`turl")
+    Set-EuroScopeSettings $file @{ "LastSession`tserver" = 'AUTOMATIC'; "LastSession`tpassword" = '' } -Separator "`t"
+    Assert-Setup (((Get-Content $file) -join '|') -ceq "LastSession`tserver`tAUTOMATIC|LastSession`tatis_url0`turl|LastSession`tpassword`t") 'Incorrect tab-separated profile settings.'
+    Write-Host 'PASS custom settings, duplicate removal and repeated updates'
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force
 }
@@ -161,3 +181,22 @@ foreach ($fir in 'EDGG','EDMM','EDWW','EDXX','EXCXO') {
     Assert-Setup ($selected -and $selected.Element.Current.Name -notmatch 'Install|Update') "Wrong AeroNav package for $fir."
 }
 Write-Host 'PASS AeroNav package selection for all five FIRs'
+
+# Simulate a login link that remains visible while Edge redirects.
+$link = [pscustomobject]@{ Current = @{ IsEnabled = $true }; Clicks = 0 }
+$link | Add-Member ScriptMethod GetCurrentPattern { return $this }
+$link | Add-Member ScriptMethod Invoke { $this.Clicks++ }
+$document = [pscustomobject]@{ Link = $link }
+$document | Add-Member ScriptMethod FindFirst { return $this.Link }
+$window = [pscustomobject]@{ Current = @{ NativeWindowHandle = 42 } }
+function Write-HostClean($Message, $PaddingLines) {}
+$start = $source.IndexOf('$login = $document.FindFirst')
+$poll = [scriptblock]::Create('foreach ($i in 1..3) {' + $source.Substring($start, $source.IndexOf('foreach ($control', $start) - $start) + '}')
+foreach ($isNewWindow in $false, $true) {
+    $loginWindow = $null
+    . $poll
+    Assert-Setup ($link.Clicks -eq [int]$isNewWindow) 'Login should run once and only in a new window.'
+}
+$link | Add-Member ScriptMethod GetCurrentPattern { throw 'Unavailable' } -Force
+Assert-Setup (!(Start-AeroNavLogin $link $null)) 'Manual sign-in fallback failed.'
+Write-Host 'PASS AeroNav login and manual fallback'
