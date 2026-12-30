@@ -11,6 +11,7 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions use 
 
 ### Changed
 
+- Group sample preferences by FIR and explain each settings block.
 - Open the AeroNav sign-in link automatically in Edge and reuse existing sessions.
 
 ### Fixed
