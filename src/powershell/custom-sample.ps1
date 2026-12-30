@@ -1,5 +1,5 @@
 # Copy or rename this file to custom.ps1 beside run.bat to apply these preferences.
-# update.ps1 provides $esdocsdir, $packagename, and Add-EuroScopePluginEntry.
+# update.ps1 provides $esdocsdir, $packagename, Set-EuroScopeSettings and Add-EuroScopePluginEntry.
 
 # CHANGE VCCS MINI SETTINGS IN PROFILES: MOVE TO UPPER BAR
 # Get-ChildItem "$esdocsdir\" -Include *.prf -Recurse | ForEach-Object { (Get-Content $_) -Replace 'TsVccsMiniControlX.+',"TsVccsMiniControlX`t1529" -Replace 'TsVccsMiniControlY.+',"TsVccsMiniControlY`t26" | Set-Content $_ }
@@ -12,48 +12,34 @@ if ($packagename.contains("EDGG")) { # FOR EDGG PACKAGE
 
 # CHANGE SCREEN SETTINGS: REPOSITION SOME LISTS AND CHANGE SCREEN NUMBER AND POSITION (THIS MAY BE IRRELEVANT FOR PEOPLE WITHOUT MULTIPLE MONITORS OR WIDESCREEN SETUP)
 if ($packagename.contains("EDGG")) { # FOR EDGG PACKAGE
-	(Get-Content "$esdocsdir\EDGG\Settings\EDGG\Screen.txt") `
-		-Replace 'm_ScreenNumber:\d{1}',"m_ScreenNumber:0" `
-		-Replace 'm_ScreenPosition:\d{1}',"m_ScreenPosition:6" `
-		-Replace 'm_ScreenMaximized:\d{1}',"m_ScreenMaximized:0" `
-		-Replace 'm_MetarListX:\d+',"m_MetarListX:1431" `
-		-Replace 'm_MetarListY:\d+',"m_MetarListY:45" `
-		-Replace 'm_ControllerListX:\d+',"m_ControllerListX:1536" `
-		-Replace 'm_ControllerListY:\d+',"m_ControllerListY:232" `
-	| Set-Content "$esdocsdir\EDGG\Settings\EDGG\Screen.txt"
+    $settingsDir = Join-Path $esdocsdir 'EDGG\Settings'
+    $screen = @{ m_ScreenNumber = 0; m_ScreenPosition = 6; m_ScreenMaximized = 0 }
+    Set-EuroScopeSettings "$settingsDir\EDUU\Screen.txt" $screen
+    Set-EuroScopeSettings "$settingsDir\EDYY\Screen.txt" $screen
+    Set-EuroScopeSettings "$settingsDir\EDGG\Screen.txt" ($screen + @{
+        m_MetarListX = 1431; m_MetarListY = 45
+        m_ControllerListX = 1536; m_ControllerListY = 232
+    })
+    Set-EuroScopeSettings "$settingsDir\PHX\Screen.txt" ($screen + @{
+        m_MetarListX = 1566; m_MetarListY = 716
+        m_ControllerListX = 1574; m_ControllerListY = 45
+    })
 
-	(Get-Content "$esdocsdir\EDGG\Settings\EDUU\Screen.txt") `
-		-Replace 'm_ScreenNumber:\d{1}',"m_ScreenNumber:0" `
-		-Replace 'm_ScreenPosition:\d{1}',"m_ScreenPosition:6" `
-		-Replace 'm_ScreenMaximized:\d{1}',"m_ScreenMaximized:0" `
-	| Set-Content "$esdocsdir\EDGG\Settings\EDUU\Screen.txt"
-
-	(Get-Content "$esdocsdir\EDGG\Settings\EDYY\Screen.txt") `
-		-Replace 'm_ScreenNumber:\d{1}',"m_ScreenNumber:0" `
-		-Replace 'm_ScreenPosition:\d{1}',"m_ScreenPosition:6" `
-		-Replace 'm_ScreenMaximized:\d{1}',"m_ScreenMaximized:0" `
-	| Set-Content "$esdocsdir\EDGG\Settings\EDYY\Screen.txt"
-
-	(Get-Content "$esdocsdir\EDGG\Settings\PHX\Screen.txt") `
-		-Replace 'm_ScreenNumber:\d{1}',"m_ScreenNumber:0" `
-		-Replace 'm_ScreenPosition:\d{1}',"m_ScreenPosition:6" `
-		-Replace 'm_ScreenMaximized:\d{1}',"m_ScreenMaximized:0" `
-		-Replace 'm_MetarListX:\d+',"m_MetarListX:1566" `
-		-Replace 'm_MetarListY:\d+',"m_MetarListY:716" `
-		-Replace 'm_ControllerListX:\d+',"m_ControllerListX:1574" `
-		-Replace 'm_ControllerListY:\d+',"m_ControllerListY:45" `
-	| Set-Content "$esdocsdir\EDGG\Settings\PHX\Screen.txt"
-
-	(Get-Content "$esdocsdir\EDGG\Settings\EDGG\Plugins.txt") `
-		-Replace 'Traffic Management List 1\/m_X:\d+',"Traffic Management List 1/m_X:0" `
-		-Replace 'Traffic Management List 1\/m_Y:\d+',"Traffic Management List 1/m_Y:1005" `
-		-Replace 'Traffic Management List 2\/m_X:\d+',"Traffic Management List 2/m_X:368" `
-		-Replace 'Traffic Management List 2\/m_Y:\d+',"Traffic Management List 2/m_Y:1005" `
-		-Replace 'END',"CDM Plugin:CDMWindowPositionX:1416
-CDM Plugin:CDMWindowPositionY:1313
-CDM Plugin:CDMMinimized:0
-END" `
-	| Set-Content "$esdocsdir\EDGG\Settings\EDGG\Plugins.txt"
+    $cdm = @{
+        'CDM Plugin:CDMWindowPositionX' = 1413
+        'CDM Plugin:CDMWindowPositionY' = 1313
+        'CDM Plugin:CDMMinimized' = 0
+    }
+    Set-EuroScopeSettings "$settingsDir\EDGG\Plugins.txt" ($cdm + @{
+        'TopSky plugin:ACList/Traffic Management List 1/m_X' = 0
+        'TopSky plugin:ACList/Traffic Management List 1/m_Y' = 1005
+        'TopSky plugin:ACList/Traffic Management List 2/m_X' = 368
+        'TopSky plugin:ACList/Traffic Management List 2/m_Y' = 1005
+    })
+    Set-EuroScopeSettings "$settingsDir\PHX\Plugins.txt" ($cdm + @{
+        'WeatherReader:BoxPositionGround' = '1566,45'
+        'WeatherReader:BoxCollapsedGround' = 1
+    })
 
 	(Get-Content "$esdocsdir\EDGG\Plugins\Topsky\EDGG\TopSkySettings.txt") `
 		-Replace 'Window_QNHTL=\d{1},\d+,\d+',"Window_QNHTL=3,1422,974" `

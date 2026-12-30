@@ -343,6 +343,24 @@ function Test-AeroNavZip {
     } catch [IO.IOException], [IO.InvalidDataException] { $false }
 }
 
+# Update literal key:value settings, including plugin keys that contain colons.
+function Set-EuroScopeSettings([string]$Path, [hashtable]$Settings) {
+    if (!(Test-Path -LiteralPath $Path -PathType Leaf)) { Write-Warning "Settings file not found: $Path"; return }
+    $lines = [Collections.Generic.List[string]]::new()
+    $pending = $Settings.Clone()
+    $keys = ($Settings.Keys | ForEach-Object { [regex]::Escape($_) }) -join '|'
+    $original = @(Get-Content -LiteralPath $Path -ErrorAction Stop)
+    foreach ($line in $original) {
+        if ($line -notmatch "^($keys):") { $lines.Add($line); continue }
+        $key = $Matches[1]
+        if ($pending.ContainsKey($key)) { $lines.Add("${key}:$($pending[$key])"); $pending.Remove($key) }
+    }
+    $index = $lines.LastIndexOf('END')
+    if ($index -lt 0) { $index = $lines.Count }
+    foreach ($key in $pending.Keys) { $lines.Insert($index, "${key}:$($pending[$key])") }
+    if (($original -join "`n") -cne ($lines -join "`n")) { Set-Content -LiteralPath $Path -Value $lines -ErrorAction Stop }
+}
+
 # HELPER FUNCTION FOR PLUGIN NO. DETERMINATION
 function Add-EuroScopePluginEntry {
     param(

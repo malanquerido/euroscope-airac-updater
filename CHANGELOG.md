@@ -4,6 +4,11 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions use 
 
 ## [Unreleased]
 
+### Added
+
+- Add or update settings with `Set-EuroScopeSettings` in `custom.ps1`.
+- Restore EDGG CDM positions and PHX WeatherReader settings in the sample.
+
 ### Changed
 
 - Open the AeroNav sign-in link automatically in Edge and reuse existing sessions.

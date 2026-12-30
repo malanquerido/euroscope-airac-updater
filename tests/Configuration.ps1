@@ -141,6 +141,20 @@ exit 0
         Assert-Setup ((Test-Path (Join-Path $backupPath 'EDGG.prf')) -eq ($usesubdirs -eq 'N')) 'Wrong backup layout.'
     }
     Write-Host 'PASS backup paths and package layouts'
+
+    $start = $source.IndexOf('function Set-EuroScopeSettings')
+    . ([scriptblock]::Create($source.Substring($start, $source.IndexOf('function Add-EuroScopePluginEntry') - $start)))
+    $file = Join-Path $root 'Plugins.txt'
+    Set-Content $file @('PLUGINS','CDM Plugin:X:1','Other:X:2','CDM Plugin:X:3','END')
+    $settings = @{ 'CDM Plugin:X' = 1413; 'WeatherReader:BoxPositionGround' = '1566,45' }
+    foreach ($pass in 1,2) {
+        Set-EuroScopeSettings $file $settings
+        Assert-Setup (((Get-Content $file) -join '|') -ceq 'PLUGINS|CDM Plugin:X:1413|Other:X:2|WeatherReader:BoxPositionGround:1566,45|END') 'Incorrect plugin settings.'
+    }
+    Set-Content $file 'm_ScreenNumber:1'
+    Set-EuroScopeSettings $file @{ m_ScreenNumber = 0; m_ScreenPosition = 6 }
+    Assert-Setup (((Get-Content $file) -join '|') -ceq 'm_ScreenNumber:0|m_ScreenPosition:6') 'Incorrect screen settings.'
+    Write-Host 'PASS custom settings, duplicate removal and repeated updates'
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force
 }
